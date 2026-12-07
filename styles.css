@@ -902,3 +902,7 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible {
   .week-index { width: 36px; height: 36px; }
   .weeks-grid { gap: 10px 20px; }
 }
+
+/* Scholar Hub badge in the header links back to the hub. */
+a.brand-badge { text-decoration: none; transition: background-color var(--transition-speed); }
+a.brand-badge:hover { background-color: var(--tint-mint); }
