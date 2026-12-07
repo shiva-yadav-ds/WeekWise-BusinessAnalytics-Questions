@@ -886,3 +886,19 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* Subjects strip sits right under the hero, so every subject is visible in the first view.
+   Desktop: chips wrap (no hidden items, no arrows). Tablet/phone: swipeable row. */
+.gallery-hero { gap: 16px; }
+.subject-strip { margin: 0; gap: 8px; }
+@media (min-width: 769px) {
+  .subject-strip { grid-template-columns: minmax(0, 1fr); grid-template-areas: "label" "links"; }
+  .subject-scroll-btn { display: none; }
+  .subject-links { flex-wrap: wrap; overflow: visible; padding: 0; gap: 8px; }
+  .subject-link { height: 40px; padding: 0 12px 0 5px; font-size: 13px; gap: 8px; }
+  .subject-icon { min-width: 30px; height: 28px; font-size: 9.5px; }
+  .gallery-header { padding: 26px 32px; }
+  .week-card { min-height: 58px; padding: 10px 16px 10px 12px; }
+  .week-index { width: 36px; height: 36px; }
+  .weeks-grid { gap: 10px 20px; }
+}

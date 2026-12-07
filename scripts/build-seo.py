@@ -49,7 +49,7 @@ def head(title, description, path, graph, kind='website'):
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@700;800&amp;display=swap">
-  <link rel="stylesheet" href="styles.css?v=scholar-light-1">
+  <link rel="stylesheet" href="styles.css?v=scholar-light-2">
   {schema_script(graph)}'''
 
 
