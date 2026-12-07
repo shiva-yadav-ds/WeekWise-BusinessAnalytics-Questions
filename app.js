@@ -225,6 +225,17 @@ function attachEventListeners() {
   subjectScrollPrev?.addEventListener("click", () => scrollSubjects(-1));
   subjectScrollNext?.addEventListener("click", () => scrollSubjects(1));
 
+  // Disable the carousel arrows when there is nothing more to scroll to.
+  const syncSubjectArrows = () => {
+    if (!subjectLinks) return;
+    const max = subjectLinks.scrollWidth - subjectLinks.clientWidth - 2;
+    if (subjectScrollPrev) subjectScrollPrev.disabled = subjectLinks.scrollLeft <= 2;
+    if (subjectScrollNext) subjectScrollNext.disabled = subjectLinks.scrollLeft >= max;
+  };
+  subjectLinks?.addEventListener("scroll", syncSubjectArrows, { passive: true });
+  window.addEventListener("resize", syncSubjectArrows);
+  syncSubjectArrows();
+
   // Collapse button inside drawer
   if (btnCollapseDrawer) {
     btnCollapseDrawer.addEventListener("click", () => toggleDrawer(true));

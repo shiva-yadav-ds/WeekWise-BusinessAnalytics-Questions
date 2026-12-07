@@ -1,0 +1,6 @@
+# Crawlers read robots.txt at the host root; for GitHub project Pages,
+# also submit this sitemap directly in Google Search Console.
+User-agent: *
+Allow: /
+
+Sitemap: https://shiva-yadav-ds.github.io/WeekWise-BusinessAnalytics-Questions/sitemap.xml
