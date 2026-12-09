@@ -906,3 +906,45 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible {
 /* Scholar Hub badge in the header links back to the hub. */
 a.brand-badge { text-decoration: none; transition: background-color var(--transition-speed); }
 a.brand-badge:hover { background-color: var(--tint-mint); }
+
+/* PDF loading card (sits over the viewer while a large PDF downloads). */
+.pdf-status {
+  position: absolute;
+  top: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(420px, calc(100% - 32px));
+  z-index: 5;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card);
+  box-shadow: 0 4px 0 var(--ink);
+  padding: 20px 22px;
+  text-align: center;
+}
+.pdf-status[hidden] { display: none; }
+.pdf-status--external { top: 50%; transform: translate(-50%, -50%); }
+.pdf-status-title { font-family: var(--font-display); font-weight: 800; font-size: 17px; color: var(--ink); }
+.pdf-status-size { font-family: var(--font-mono); font-size: 12px; font-weight: 600; color: var(--text-muted); background: var(--paper); border: 1px solid var(--hairline); border-radius: var(--radius-chip); padding: 2px 6px; margin-left: 4px; vertical-align: 2px; }
+.pdf-status-hint { margin-top: 6px; font-size: 13.5px; line-height: 1.5; color: var(--text-secondary); }
+.pdf-status-actions { display: flex; justify-content: center; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+.pdf-status-actions a { text-decoration: none; }
+.pdf-status-actions .btn-primary { color: #ffffff; }
+.pdf-spinner {
+  display: block;
+  width: 28px;
+  height: 28px;
+  margin: 0 auto 12px;
+  border: 3px solid var(--tint-sky);
+  border-top-color: var(--accent-blue);
+  border-radius: 50%;
+  animation: pdf-spin .8s linear infinite;
+}
+@keyframes pdf-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .pdf-spinner { animation-duration: 2.4s; } }
+.pdf-frame[hidden] { display: none; }
+.pdf-progress { height: 8px; margin: 14px 0 6px; background: var(--paper); border: 1px solid var(--border-color); border-radius: 999px; overflow: hidden; }
+.pdf-progress-bar { display: block; height: 100%; width: 0; background: var(--accent-blue); transition: width .2s linear; }
+.pdf-progress.is-indeterminate .pdf-progress-bar { width: 35%; animation: pdf-indeterminate 1.2s ease-in-out infinite; }
+@keyframes pdf-indeterminate { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+.pdf-progress-text { font-family: var(--font-mono); font-size: 12.5px; color: var(--text-secondary); }

@@ -4,18 +4,18 @@
  */
 
 const WEEKS_DATA = [
-  { id: 1, name: "Week-1", pdf: "output/pdf/Business_Analytics_week_1_QP.pdf" },
-  { id: 2, name: "Week-2", pdf: "output/pdf/Business_Analytics_week_2_QP.pdf" },
-  { id: 3, name: "Week-3", pdf: "output/pdf/Business_Analytics_week_3_QP.pdf" },
-  { id: 4, name: "Week-4", pdf: "output/pdf/Business_Analytics_week_4_QP.pdf" },
-  { id: 5, name: "Week-5", pdf: "output/pdf/Business_Analytics_week_5_QP.pdf" },
-  { id: 6, name: "Week-6", pdf: "output/pdf/Business_Analytics_week_6_QP.pdf" },
-  { id: 7, name: "Week-7", pdf: "output/pdf/Business_Analytics_week_7_QP.pdf" },
-  { id: 8, name: "Week-8", pdf: "output/pdf/Business_Analytics_week_8_QP.pdf" },
-  { id: 9, name: "Week-9", pdf: "output/pdf/Business_Analytics_week_9_QP.pdf" },
-  { id: 10, name: "Week-10", pdf: "output/pdf/Business_Analytics_week_10_QP.pdf" },
-  { id: 11, name: "Week-11", pdf: "output/pdf/Business_Analytics_week_11_QP.pdf" },
-  { id: 12, name: "Week-12", pdf: "output/pdf/Business_Analytics_week_12_QP.pdf" }
+  { id: 1, name: "Week-1", pdf: "output/pdf/Business_Analytics_week_1_QP.pdf", size: "830 KB" },
+  { id: 2, name: "Week-2", pdf: "output/pdf/Business_Analytics_week_2_QP.pdf", size: "832 KB" },
+  { id: 3, name: "Week-3", pdf: "output/pdf/Business_Analytics_week_3_QP.pdf", size: "2 MB" },
+  { id: 4, name: "Week-4", pdf: "output/pdf/Business_Analytics_week_4_QP.pdf", size: "616 KB" },
+  { id: 5, name: "Week-5", pdf: "output/pdf/Business_Analytics_week_5_QP.pdf", size: "751 KB" },
+  { id: 6, name: "Week-6", pdf: "output/pdf/Business_Analytics_week_6_QP.pdf", size: "997 KB" },
+  { id: 7, name: "Week-7", pdf: "output/pdf/Business_Analytics_week_7_QP.pdf", size: "1009 KB" },
+  { id: 8, name: "Week-8", pdf: "output/pdf/Business_Analytics_week_8_QP.pdf", size: "307 KB" },
+  { id: 9, name: "Week-9", pdf: "output/pdf/Business_Analytics_week_9_QP.pdf", size: "506 KB" },
+  { id: 10, name: "Week-10", pdf: "output/pdf/Business_Analytics_week_10_QP.pdf", size: "60 KB" },
+  { id: 11, name: "Week-11", pdf: "output/pdf/Business_Analytics_week_11_QP.pdf", size: "206 KB" },
+  { id: 12, name: "Week-12", pdf: "output/pdf/Business_Analytics_week_12_QP.pdf", size: "2 MB" }
 ];
 
 // App State
@@ -32,6 +32,156 @@ const drawerWeeksList = document.getElementById("drawerWeeksList");
 const collapsedRailItems = document.getElementById("collapsedRailItems");
 
 const pdfFrame = document.getElementById("pdfFrame");
+
+/**
+ * PDF loading: the page downloads the PDF itself so it can show real progress
+ * (MB and %), offers Open/Download if the connection is slow, keeps the last few
+ * opened weeks in memory so switching back is instant, and shows Open/Download
+ * buttons on browsers that cannot display PDFs inside a page (most Android phones).
+ * The PDF bytes are passed to the browser's viewer unchanged.
+ */
+const pdfContainer = document.getElementById("pdfContainer");
+const resolvePdf = week => (typeof pdfUrl === "function" ? pdfUrl(week) : week.pdf);
+const canShowPdfInline = navigator.pdfViewerEnabled !== false;
+const SLOW_PDF_MS = 6000;
+const PDF_MEMORY_LIMIT = 3;
+const pdfMemory = new Map(); // PDF url -> object URL of the downloaded file
+let pdfSlowTimer = null;
+let pdfAbort = null;
+
+const pdfStatus = document.createElement("div");
+pdfStatus.className = "pdf-status";
+pdfStatus.hidden = true;
+pdfStatus.setAttribute("role", "status");
+pdfStatus.setAttribute("aria-live", "polite");
+pdfContainer?.appendChild(pdfStatus);
+
+const mb = bytes => (bytes / 1048576).toFixed(bytes < 10485760 ? 1 : 0);
+
+function renderPdfStatus(week, mode) {
+  const url = resolvePdf(week);
+  const size = week.size ? ` <span class="pdf-status-size">${week.size}</span>` : "";
+  const hint = {
+    loading: "Large files can take a little while on slow internet.",
+    slow: "Slow connection? Open or download the PDF instead. It keeps loading here too.",
+    external: "Your browser can't show PDFs inside the page. Open or download it instead."
+  }[mode];
+  pdfStatus.className = `pdf-status pdf-status--${mode}`;
+  pdfStatus.innerHTML = `
+    <p class="pdf-status-title">${mode === "external" ? `Week-${week.id} PDF` : `Loading Week-${week.id}`}${size}</p>
+    ${mode === "external" ? "" : `
+      <div class="pdf-progress" aria-hidden="true"><span class="pdf-progress-bar"></span></div>
+      <p class="pdf-progress-text">Starting download…</p>`}
+    <p class="pdf-status-hint">${hint}</p>
+    ${mode === "loading" ? "" : `
+      <div class="pdf-status-actions">
+        <a class="btn-primary" href="${url}" target="_blank" rel="noopener">Open PDF</a>
+        <a class="btn-minimal" href="${url}" download="${week.pdf.split("/").pop()}">Download</a>
+      </div>`}`;
+  pdfStatus.hidden = false;
+}
+
+function updatePdfProgress(received, total) {
+  const bar = pdfStatus.querySelector(".pdf-progress-bar");
+  const text = pdfStatus.querySelector(".pdf-progress-text");
+  if (!bar || !text) return;
+  if (total > 0) {
+    const pct = Math.min(99, Math.floor((received / total) * 100));
+    bar.style.width = `${pct}%`;
+    text.textContent = `${mb(received)} / ${mb(total)} MB · ${pct}%`;
+  } else {
+    pdfStatus.querySelector(".pdf-progress")?.classList.add("is-indeterminate");
+    text.textContent = `${mb(received)} MB downloaded`;
+  }
+}
+
+function hidePdfStatus() {
+  clearTimeout(pdfSlowTimer);
+  pdfStatus.hidden = true;
+}
+
+function rememberPdf(url, objectUrl) {
+  pdfMemory.set(url, objectUrl);
+  while (pdfMemory.size > PDF_MEMORY_LIMIT) {
+    const [oldUrl, oldObject] = pdfMemory.entries().next().value;
+    pdfMemory.delete(oldUrl);
+    URL.revokeObjectURL(oldObject);
+  }
+}
+
+async function loadPdf(week) {
+  clearTimeout(pdfSlowTimer);
+  pdfAbort?.abort();
+  const url = resolvePdf(week);
+
+  if (!canShowPdfInline) {
+    pdfFrame.removeAttribute("src");
+    delete pdfFrame.dataset.src;
+    pdfFrame.hidden = true;
+    renderPdfStatus(week, "external");
+    return;
+  }
+
+  if (pdfFrame.dataset.src === url) return; // this week is already open
+  pdfFrame.dataset.src = url;
+  pdfFrame.hidden = false;
+
+  const show = objectUrl => {
+    if (pdfFrame.dataset.src !== url) return; // the user moved to another week meanwhile
+    pdfFrame.src = `${objectUrl}#view=FitH&toolbar=1`;
+    hidePdfStatus();
+  };
+
+  if (pdfMemory.has(url)) {
+    // move to the most-recent end, then show instantly
+    const objectUrl = pdfMemory.get(url);
+    pdfMemory.delete(url);
+    pdfMemory.set(url, objectUrl);
+    show(objectUrl);
+    return;
+  }
+
+  pdfFrame.removeAttribute("src"); // don't leave the previous week visible under the loader
+  renderPdfStatus(week, "loading");
+  let received = 0;
+  let total = 0;
+  pdfSlowTimer = setTimeout(() => {
+    renderPdfStatus(week, "slow");
+    updatePdfProgress(received, total);
+  }, SLOW_PDF_MS);
+
+  const controller = new AbortController();
+  pdfAbort = controller;
+  try {
+    const response = await fetch(url, { signal: controller.signal });
+    if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`);
+    total = Number(response.headers.get("content-length")) || 0;
+    const reader = response.body.getReader();
+    const chunks = [];
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      received += value.length;
+      updatePdfProgress(received, total);
+    }
+    const objectUrl = URL.createObjectURL(new Blob(chunks, { type: "application/pdf" }));
+    rememberPdf(url, objectUrl);
+    show(objectUrl);
+  } catch (error) {
+    if (controller.signal.aborted) return;
+    // Fall back to letting the browser load the file directly.
+    if (pdfFrame.dataset.src === url) {
+      pdfFrame.src = `${url}#view=FitH&toolbar=1`;
+      hidePdfStatus();
+    }
+  }
+}
+
+function stopPdfLoading() {
+  pdfAbort?.abort();
+  hidePdfStatus();
+}
 const currentWeekTitle = document.getElementById("currentWeekTitle");
 
 const btnCollapseDrawer = document.getElementById("btnCollapseDrawer");
@@ -168,7 +318,7 @@ function selectWeek(weekId) {
   }
 
   // Update PDF viewer
-  pdfFrame.src = `${week.pdf}#view=FitH&toolbar=1`;
+  loadPdf(week);
   currentWeekTitle.textContent = `Week-${week.id}`;
   pdfFrame.title = `IITM BA Week ${week.id} questions and answer key`;
 
@@ -206,6 +356,8 @@ function returnToCenter() {
   appViewport.classList.remove("state-split");
   currentWeekId = null;
   pdfFrame.removeAttribute("src");
+  delete pdfFrame.dataset.src;
+  stopPdfLoading();
 
   // Reset active classes
   document.querySelectorAll("[data-nav-week-id]").forEach(btn => btn.classList.remove("active"));
