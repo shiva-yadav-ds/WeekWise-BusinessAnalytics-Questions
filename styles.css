@@ -734,6 +734,11 @@ body.pdf-active .top-header { display: none !important; }
 
 .pdf-frame { width: 100%; height: 100%; border: none; display: block; }
 
+/* Scratch reader: its own slim bar replaces the PDF toolbar */
+.reader-on .split-view { --pdf-toolbar-height: 40px; }
+.reader-on .pdf-toolbar, .reader-on .rail-btn[title="Return to All Weeks"] { display: none; }
+.reader-on .pdf-container { height: 100%; }
+
 /* ==========================================================================
    Week detail pages (crawlable study guides)
    ========================================================================== */

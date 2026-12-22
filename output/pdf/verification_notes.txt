@@ -8,28 +8,34 @@ Body and answer text match the MLT reference at 10.909 PDF points (LaTeX 11pt); 
 
 ## Coverage
 
-| Week | Answerable questions | Pages | Embedded image occurrences |
-|---|---:|---:|---:|
-| 1 | 6 | 8 | 14 |
-| 2 | 30 | 16 | 8 |
-| 3 | 62 | 27 | 13 |
-| 4 | 46 | 18 | 14 |
-| 5 | 51 | 17 | 10 |
-| 6 | 32 | 14 | 19 |
-| 7 | 65 | 21 | 19 |
-| 8 | 13 | 8 | 6 |
-| 9 | 23 | 8 | 38 |
-| 10 | 7 | 4 | 2 |
-| 11 | 15 | 8 | 2 |
-| 12 | 27 | 14 | 11 |
+| Week | Earlier questions | Added | Total | Pages | Embedded images |
+|---|---:|---:|---:|---:|---:|
+| 1 | 6 | 18 | 24 | 30 | 46 |
+| 2 | 30 | 50 | 80 | 42 | 20 |
+| 3 | 62 | 81 | 143 | 64 | 36 |
+| 4 | 46 | 62 | 108 | 45 | 32 |
+| 5 | 51 | 74 | 125 | 49 | 29 |
+| 6 | 32 | 90 | 122 | 47 | 43 |
+| 7 | 65 | 152 | 217 | 66 | 52 |
+| 8 | 13 | 26 | 39 | 25 | 14 |
+| 9 | 23 | 58 | 81 | 35 | 121 |
+| 10 | 7 | 18 | 25 | 13 | 7 |
+| 11 | 15 | 22 | 37 | 20 | 6 |
+| 12 | 27 | 36 | 63 | 32 | 34 |
 
-All 377 substantive source questions have one primary week placement. The 84 comprehension statements are included wherever their selected subquestions need them; 13 hall-ticket/subject confirmations are excluded. Week 6 has all 32 mapped questions and 19 embedded image occurrences.
+Total: 1064 questions (377 earlier, 687 added) on 468 pages. Exams run newest first inside every week, from September 2026 back to the January 2022 term. The added questions come from 32 official IITM papers with their response keys. Questions repeated word for word with the same data, options and key appear once, under the newest paper; changed numbers, data or options are kept.
+
+Of the earlier 377 questions, 362 were matched to an official paper: text, options, pictures and keys agree. The 15 questions from the July 2026 Quiz-1 could not be compared, because no official copy of that paper was available.
+
+Exam dates corrected: 2026 Apr12 Quiz-2 (was Apr06), 2026 May10 ET (was May06), 2026 Jul19 Quiz-1 (was Jul16). "(AN)" marks the afternoon session when the term also had a forenoon paper. Papers whose exact date is not published say "Jan-Term" or "Sep-Term".
+
+"Source Qn" is the position inside the Business Analytics section, counting the hall-ticket confirmation as Q1 and each comprehension statement as one.
 
 ## Checks and fixes
 
 - Question numbers and parents matched to the source HTML and the Markdown mapping.
 - Every question/option image in each extracted source block accounted for; actual PDF image draw counts match the rendering manifest. Image assets are preserved, not redrawn or cropped.
-- Option counts matched to the source; all 377 answer labels present.
+- Option counts matched to the source; all 1064 answer labels present.
 - Required cross-question Figure-1 from S17 Q9 added to Week 12 S17 Q13. It is reference material, not a duplicated Week 3 question.
 - Repeated HTML statement text removed; the recoverable RO-filter bin inequalities restored.
 - Numeric keys stored as JSON alternatives displayed as “x or y”.
@@ -44,4 +50,4 @@ S12 Q3 does not specify its nonlinear demand family. It remains under Week 5 dem
 
 S06 Q4 options (b)/(c) were truncated after d1. The missing inequality was recovered from the [original 2024 Sep01 paper copy](https://www.scribd.com/document/779104151/IIT-M-FOUNDATION-DIPLOMA-FN-EXAM-QDF1), question ID 640653902664, options 6406533040133/6406533040134. S07 Q7 contains the identical truncated question; its restoration from that earlier question is an inference explicitly marked in Week 10.
 
-Source answer keys are reproduced and labelled as such. They have not all been independently solved; source factual, numerical or wording errors must not be mistaken for independently verified solutions.
+Source answer keys are reproduced and labelled as such; none has been changed. Where a key does not agree with the printed data, a small "Source note" under the answer says what the data gives (77 questions). The keys have not all been independently solved.

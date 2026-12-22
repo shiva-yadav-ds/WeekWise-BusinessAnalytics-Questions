@@ -3,7 +3,7 @@
     {
       "id": 1,
       "topic": "Data Visualization and Storytelling",
-      "count": 6,
+      "count": 24,
       "summary": "Practice Week 1 Business Analytics questions using the supplied exam questions, tables and figures.",
       "topics": [
         "Data visualization and storytelling",
@@ -20,7 +20,7 @@
     {
       "id": 2,
       "topic": "Probability Distributions and Goodness of Fit",
-      "count": 30,
+      "count": 80,
       "summary": "Practice Week 2 Business Analytics questions using the supplied exam questions, tables and figures.",
       "topics": [
         "Probability distributions",
@@ -36,7 +36,7 @@
     {
       "id": 3,
       "topic": "Categorical Association and Bayes’ Rule",
-      "count": 62,
+      "count": 143,
       "summary": "Practice Week 3 Business Analytics questions using the supplied exam questions, tables and figures.",
       "topics": [
         "Categorical association",
@@ -52,7 +52,7 @@
     {
       "id": 4,
       "topic": "Demand, Elasticity and Linear Regression",
-      "count": 46,
+      "count": 108,
       "summary": "Practice Week 4 Business Analytics questions using the supplied exam questions, tables and figures.",
       "topics": [
         "Demand and pricing - elasticity, response curves",
@@ -68,7 +68,7 @@
     {
       "id": 5,
       "topic": "Pricing Optimization and Linear Programming",
-      "count": 51,
+      "count": 125,
       "summary": "Practice Week 5 Business Analytics questions using the supplied exam questions, tables and figures.",
       "topics": [
         "Demand modeling - constant elasticity, regression",
@@ -85,7 +85,7 @@
     {
       "id": 6,
       "topic": "Multiple Linear Regression",
-      "count": 32,
+      "count": 122,
       "summary": "Practice Week 6 Business Analytics questions using the supplied exam questions, tables and figures.",
       "topics": [
         "Multiple linear regression - interactions, multicollinearity (VIF)",
@@ -100,7 +100,7 @@
     {
       "id": 7,
       "topic": "Logistic Regression and Evaluation",
-      "count": 65,
+      "count": 217,
       "summary": "Practice Week 7 Business Analytics questions using the supplied exam questions, tables and figures.",
       "topics": [
         "Logistic regression - modeling, evaluation, interpretation",
@@ -116,7 +116,7 @@
     {
       "id": 8,
       "topic": "Graphical Efficiency Analysis and DEA",
-      "count": 13,
+      "count": 39,
       "summary": "Practice Week 8 Business Analytics questions using the supplied exam questions, tables and figures.",
       "topics": [
         "Efficiency analysis - graphical methods",
@@ -131,7 +131,7 @@
     {
       "id": 9,
       "topic": "DEA: Multiple Inputs and Outputs",
-      "count": 23,
+      "count": 81,
       "summary": "Practice Week 9 Business Analytics questions using the supplied exam questions, tables and figures.",
       "topics": [
         "DEA - multi-input/output analysis",
@@ -146,7 +146,7 @@
     {
       "id": 10,
       "topic": "DEA and Conjoint Analysis",
-      "count": 7,
+      "count": 25,
       "summary": "Practice Week 10 Business Analytics questions using the supplied exam questions, tables and figures.",
       "topics": [
         "DEA - efficiency analysis",
@@ -161,7 +161,7 @@
     {
       "id": 11,
       "topic": "Conjoint Analysis: LP and Regression",
-      "count": 15,
+      "count": 37,
       "summary": "Practice Week 11 Business Analytics questions using the supplied exam questions, tables and figures.",
       "topics": [
         "Conjoint analysis - linear programming, regression",
@@ -176,7 +176,7 @@
     {
       "id": 12,
       "topic": "Uniform and Poisson Goodness of Fit",
-      "count": 27,
+      "count": 63,
       "summary": "Practice Week 12 Business Analytics questions using the supplied exam questions, tables and figures.",
       "topics": [
         "Business analytics outlook",

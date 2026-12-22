@@ -14,7 +14,8 @@ class Page(HTMLParser):
         if 'data-week-id' in a:self.weeks.append(int(a['data-week-id']))
 for p in [ROOT/'index.html',*sorted(ROOT.glob('week-*.html'))]:
     text=p.read_text();page=Page();page.feed(text)
-    assert not re.search(r'MLT|Mlt|Machine Learning Techniques',text),p
+    own=re.sub(r'<a class="subject-link".*?</a>|"significantLink": \[.*?\]','',text,flags=re.S)  # links to the other subject sites
+    assert not re.search(r'MLT|Mlt|Machine Learning Techniques',own),p
     assert len(page.ids)==len(set(page.ids)),(p,'duplicate IDs')
     for link in page.links:
         u=urlsplit(link)
@@ -26,8 +27,8 @@ for p in [ROOT/'index.html',*sorted(ROOT.glob('week-*.html'))]:
     if p.name=='index.html':assert page.weeks==list(range(1,13))
 config=json.loads((ROOT/'seo-config.json').read_text())
 assert [w['id'] for w in config['weeks']]==list(range(1,13))
-assert sum(w['count'] for w in config['weeks'])==377
+assert sum(w['count'] for w in config['weeks'])==1064
 for w in config['weeks']:
     p=ROOT/f'output/pdf/Business_Analytics_week_{w["id"]}_QP.pdf'
     assert p.read_bytes().startswith(b'%PDF-'),p
-print('PASS: 13 pages, all local links/anchors, 12 PDFs, 377-question counts.')
+print('PASS: 13 pages, all local links/anchors, 12 PDFs, 1064-question counts.')

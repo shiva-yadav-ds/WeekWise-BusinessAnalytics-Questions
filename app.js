@@ -4,19 +4,21 @@
  */
 
 const WEEKS_DATA = [
-  { id: 1, name: "Week-1", pdf: "output/pdf/Business_Analytics_week_1_QP.pdf", size: "830 KB" },
-  { id: 2, name: "Week-2", pdf: "output/pdf/Business_Analytics_week_2_QP.pdf", size: "832 KB" },
-  { id: 3, name: "Week-3", pdf: "output/pdf/Business_Analytics_week_3_QP.pdf", size: "2 MB" },
-  { id: 4, name: "Week-4", pdf: "output/pdf/Business_Analytics_week_4_QP.pdf", size: "616 KB" },
-  { id: 5, name: "Week-5", pdf: "output/pdf/Business_Analytics_week_5_QP.pdf", size: "751 KB" },
-  { id: 6, name: "Week-6", pdf: "output/pdf/Business_Analytics_week_6_QP.pdf", size: "997 KB" },
-  { id: 7, name: "Week-7", pdf: "output/pdf/Business_Analytics_week_7_QP.pdf", size: "1009 KB" },
-  { id: 8, name: "Week-8", pdf: "output/pdf/Business_Analytics_week_8_QP.pdf", size: "307 KB" },
-  { id: 9, name: "Week-9", pdf: "output/pdf/Business_Analytics_week_9_QP.pdf", size: "506 KB" },
-  { id: 10, name: "Week-10", pdf: "output/pdf/Business_Analytics_week_10_QP.pdf", size: "60 KB" },
-  { id: 11, name: "Week-11", pdf: "output/pdf/Business_Analytics_week_11_QP.pdf", size: "206 KB" },
-  { id: 12, name: "Week-12", pdf: "output/pdf/Business_Analytics_week_12_QP.pdf", size: "2 MB" }
+  { id: 1, name: "Week-1", pdf: "output/pdf/Business_Analytics_week_1_QP.pdf", size: "2.6 MB" },
+  { id: 2, name: "Week-2", pdf: "output/pdf/Business_Analytics_week_2_QP.pdf", size: "2 MB" },
+  { id: 3, name: "Week-3", pdf: "output/pdf/Business_Analytics_week_3_QP.pdf", size: "3.7 MB" },
+  { id: 4, name: "Week-4", pdf: "output/pdf/Business_Analytics_week_4_QP.pdf", size: "2.2 MB" },
+  { id: 5, name: "Week-5", pdf: "output/pdf/Business_Analytics_week_5_QP.pdf", size: "2.1 MB" },
+  { id: 6, name: "Week-6", pdf: "output/pdf/Business_Analytics_week_6_QP.pdf", size: "3.4 MB" },
+  { id: 7, name: "Week-7", pdf: "output/pdf/Business_Analytics_week_7_QP.pdf", size: "2.3 MB" },
+  { id: 8, name: "Week-8", pdf: "output/pdf/Business_Analytics_week_8_QP.pdf", size: "712 KB" },
+  { id: 9, name: "Week-9", pdf: "output/pdf/Business_Analytics_week_9_QP.pdf", size: "2.2 MB" },
+  { id: 10, name: "Week-10", pdf: "output/pdf/Business_Analytics_week_10_QP.pdf", size: "322 KB" },
+  { id: 11, name: "Week-11", pdf: "output/pdf/Business_Analytics_week_11_QP.pdf", size: "670 KB" },
+  { id: 12, name: "Week-12", pdf: "output/pdf/Business_Analytics_week_12_QP.pdf", size: "3.5 MB" }
 ];
+const PDF_VERSION = "7487c7df7b7b";
+const pdfUrl = week => `${week.pdf}?v=${PDF_VERSION}`;
 
 // App State
 let currentWeekId = null;
@@ -48,6 +50,11 @@ const PDF_MEMORY_LIMIT = 3;
 const pdfMemory = new Map(); // PDF url -> object URL of the downloaded file
 let pdfSlowTimer = null;
 let pdfAbort = null;
+
+// Scratch-to-reveal reader (scratch.html): answers stay covered until scratched.
+// Set to false to go back to the browser's own PDF viewer.
+const USE_SCRATCH_READER = true;
+document.body.classList.toggle("reader-on", USE_SCRATCH_READER); // the reader has its own bar
 
 const pdfStatus = document.createElement("div");
 pdfStatus.className = "pdf-status";
@@ -113,6 +120,16 @@ async function loadPdf(week) {
   clearTimeout(pdfSlowTimer);
   pdfAbort?.abort();
   const url = resolvePdf(week);
+
+  if (USE_SCRATCH_READER) {
+    const readerUrl = `scratch.html?week=${week.id}&v=${PDF_VERSION}`;
+    hidePdfStatus();
+    pdfFrame.hidden = false;
+    if (pdfFrame.dataset.src === readerUrl) return; // this week is already open
+    pdfFrame.dataset.src = readerUrl;
+    pdfFrame.src = readerUrl;
+    return;
+  }
 
   if (!canShowPdfInline) {
     pdfFrame.removeAttribute("src");
@@ -187,10 +204,8 @@ const currentWeekTitle = document.getElementById("currentWeekTitle");
 const btnCollapseDrawer = document.getElementById("btnCollapseDrawer");
 const btnHeaderHome = document.getElementById("btnHeaderHome");
 const btnPdfHome = document.getElementById("btnPdfHome");
-const btnToggleDrawer = document.getElementById("btnToggleDrawer");
 
 const btnDownloadPdf = document.getElementById("btnDownloadPdf");
-const btnNewTabPdf = document.getElementById("btnNewTabPdf");
 const btnFullscreenPdf = document.getElementById("btnFullscreenPdf");
 const subjectLinks = document.getElementById("subjectLinks");
 const subjectScrollPrev = document.getElementById("subjectScrollPrev");
@@ -403,29 +418,17 @@ function attachEventListeners() {
     btnPdfHome.addEventListener("click", returnToCenter);
   }
 
-  if (btnToggleDrawer) {
-    btnToggleDrawer.addEventListener("click", () => toggleDrawer());
-  }
-
   // PDF Action Controls
   if (btnDownloadPdf) {
     btnDownloadPdf.addEventListener("click", () => {
       const week = WEEKS_DATA.find(w => w.id === currentWeekId);
       if (!week) return;
       const a = document.createElement("a");
-      a.href = week.pdf;
-      a.download = week.pdf;
+      a.href = pdfUrl(week);
+      a.download = week.pdf.split("/").pop();
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-    });
-  }
-
-  if (btnNewTabPdf) {
-    btnNewTabPdf.addEventListener("click", () => {
-      const week = WEEKS_DATA.find(w => w.id === currentWeekId);
-      if (!week) return;
-      window.open(week.pdf, "_blank");
     });
   }
 

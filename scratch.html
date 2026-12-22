@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>BA Week PDF — scratch to see the answer</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <style>
+    :root { color-scheme: light only; --ink: #182029; --line: #353b41; --blue: #2462d6; --sky: #bfe3f6; --bar: 40px; --gap: 10px; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { -webkit-text-size-adjust: 100%; }
+    body { font: 600 13px/1.4 "Inter", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; color: var(--ink); background: #525659; }
+    [hidden] { display: none !important; }
+    svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+    /* one slim bar */
+    .bar { position: fixed; inset: 0 0 auto; height: var(--bar); z-index: 10; display: flex; align-items: center; gap: 6px; padding: 0 8px; background: #f9f9f6; border-bottom: 1px solid var(--line); }
+    .bar .space { flex: 1; }
+    .btn { font: inherit; color: var(--ink); background: #fff; border: 1px solid #c3c8ce; border-radius: 8px; min-width: 30px; height: 30px; padding: 0 9px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; white-space: nowrap; text-decoration: none; }
+    .btn:hover:not(:disabled) { background: var(--sky); border-color: var(--line); }
+    .btn:disabled { opacity: .4; cursor: default; }
+    .btn.icon { padding: 0; width: 30px; }
+    .btn[aria-pressed="true"], .btn[aria-checked="true"], .btn.on { background: var(--sky); border-color: var(--ink); box-shadow: inset 0 -2px 0 var(--blue); }
+    #toggleAll { color: #fff; background: var(--blue); border-color: var(--ink); box-shadow: none; }
+    #toggleAll:hover:not(:disabled) { background: #1c50b3; }
+    .week { font-size: 15px; font-weight: 800; white-space: nowrap; margin: 0 2px; }
+    .jump { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .jump input { font: inherit; width: 36px; height: 26px; text-align: center; color: inherit; background: #fff; border: 1px solid #c3c8ce; border-radius: 6px; }
+    .group { display: inline-flex; align-items: center; gap: 2px; }
+    #zoomFit { min-width: 46px; padding: 0 4px; border-color: transparent; background: none; font-variant-numeric: tabular-nums; }
+    .btn:focus-visible, .swatch:focus-visible, input:focus-visible, #message a:focus-visible, .cover:focus-visible { outline: 3px solid #ffb020; outline-offset: 1px; }
+
+    /* writing tools: open on hover, stay open after a click */
+    .tools { position: relative; }
+    .panel { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); padding-top: 6px; }
+    .panel > div { display: flex; align-items: center; justify-content: center; gap: 4px; padding: 5px 6px; background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 6px 18px rgba(0, 0, 0, .28); }
+    .panel i { width: 1px; height: 20px; background: #dcdfe4; margin: 0 3px; }
+    .swatch { width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #b4bac1; background: var(--c); cursor: pointer; }
+    .swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--ink); }
+
+    #pages { padding: calc(var(--bar) + var(--gap)) var(--gap) var(--gap); width: max-content; min-width: 100%; outline: none; }
+    .page { position: relative; margin: 0 0 var(--gap); background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .45); overflow: hidden; isolation: isolate; }
+    .page > canvas.sheet, .page > canvas.ink { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .page > canvas.detail { position: absolute; }
+    .page > canvas.ink { z-index: 3; pointer-events: none; mix-blend-mode: multiply; }
+    .page > .note { position: absolute; inset: 0; display: grid; place-items: center; color: #5f666d; font-weight: 500; }
+    .cover { position: absolute; z-index: 2; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+    /* fingers: an invisible edge around each cover that also starts a scratch */
+    @media (pointer: coarse) { .cover { box-sizing: content-box; border: 10px solid transparent; margin: -10px; } }
+    .show-all .cover { display: none; }
+    .cover, [data-tool="eraser"] #pages { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 26 26'%3E%3Cg transform='rotate(-45 13 13)' stroke='%23182029' stroke-width='1.5'%3E%3Crect x='3' y='8' width='20' height='10' rx='2.5' fill='%23fff'/%3E%3Cpath d='M5.500 8H10v10H5.500A2.500 2.500 0 0 1 3 15.500v-5A2.500 2.500 0 0 1 5.500 8z' fill='%23f59aa5'/%3E%3C/g%3E%3C/svg%3E") 7 19, crosshair; }
+    [data-tool="pen"] #pages, [data-tool="marker"] #pages { cursor: crosshair; }
+    body:not([data-tool="move"]) #pages { touch-action: none; user-select: none; -webkit-user-select: none; }
+    body:not([data-tool="move"]) .cover { pointer-events: none; }
+
+    #message { position: fixed; inset: var(--bar) 0 0; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 20px; text-align: center; color: #fff; font-size: 15px; }
+    #message a { color: #fff; background: var(--blue); border: 1px solid #fff; border-radius: 10px; padding: 9px 16px; text-decoration: none; }
+    #toast { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 11; max-width: calc(100vw - 24px); padding: 8px 14px; color: #fff; background: var(--ink); border-radius: 10px; }
+
+    @media (max-width: 860px) { .l2 { display: none; } #download, #full { padding: 0; width: 30px; } }
+    @media (max-width: 640px) {
+      .l1, #zoomFit { display: none; }
+      .bar { gap: 4px; padding: 0 6px; }
+      .bar .btn { padding: 0; width: 30px; }
+      .tools { position: static; }
+      .panel { left: 4px; right: 4px; transform: none; }
+      .panel > div { justify-content: space-between; gap: 2px; padding: 5px; }
+      .panel i { display: none; }
+    }
+    @media (max-width: 400px) { .week { display: none; } .bar { gap: 3px; padding: 0 5px; } .jump input { width: 32px; } }
+    @media (max-width: 315px) { .bar .btn { width: 27px; min-width: 27px; } #pageCount { display: none; } .swatch { width: 21px; height: 21px; } }
+  </style>
+</head>
+<body data-tool="move">
+  <div class="bar" role="toolbar" aria-label="PDF controls">
+    <a id="home" class="btn" href="index.html" title="All weeks" aria-label="All weeks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></svg><span class="l1">All Weeks</span></a>
+    <span id="weekName" class="week"></span>
+    <span class="jump"><input id="pageNo" type="text" inputmode="numeric" maxlength="3" aria-label="Go to page" title="Go to page" disabled><span id="pageCount"></span></span>
+    <span class="space"></span>
+    <div id="tools" class="tools">
+      <button id="toolsBtn" class="btn" type="button" aria-expanded="false" aria-controls="panel" title="Write, highlight and erase (click to keep open)" disabled><span id="toolIcon" style="display:contents"></span><span class="l1">Tools</span></button>
+      <div id="panel" class="panel" hidden><div role="group" aria-label="Writing tools">
+        <button class="btn icon" type="button" data-pick="move" title="Move and scroll (V)" aria-label="Move and scroll"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-4 0v5"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.500V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.800 0-4.500-.860-5.990-2.340l-3.600-3.600a2 2 0 0 1 2.830-2.820L7 15"/></svg></button>
+        <button class="btn icon" type="button" data-pick="pen" title="Pen (P)" aria-label="Pen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.500 3.500a2.120 2.120 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
+        <button class="btn icon" type="button" data-pick="marker" title="Highlighter (H)" aria-label="Highlighter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.600 4.600a2 2 0 0 1-2.800 0l-5.200-5.200a2 2 0 0 1 0-2.800L14 4"/></svg></button>
+        <button class="btn icon" type="button" data-pick="eraser" title="Eraser: rubs out answer covers and your writing (E)" aria-label="Eraser"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 21-4.300-4.300a2 2 0 0 1 0-2.800l9.600-9.600a2 2 0 0 1 2.800 0l5.600 5.600a2 2 0 0 1 0 2.800L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg></button>
+        <i></i><button class="swatch" type="button" role="radio" aria-checked="false" data-color="0"></button><button class="swatch" type="button" role="radio" aria-checked="false" data-color="1"></button><button class="swatch" type="button" role="radio" aria-checked="false" data-color="2"></button><button class="swatch" type="button" role="radio" aria-checked="false" data-color="3"></button><i></i>
+        <button id="undo" class="btn icon" type="button" title="Undo (Ctrl+Z)" aria-label="Undo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.500a5.500 5.500 0 0 1 0 11H11"/></svg></button>
+        <button id="wipe" class="btn icon" type="button" title="Clear all my writing in this week" aria-label="Clear all my writing" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+      </div></div>
+    </div>
+    <span class="group">
+      <button id="zoomOut" class="btn icon" type="button" aria-label="Zoom out" title="Zoom out" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+      <button id="zoomFit" class="btn" type="button" aria-label="Fit page width" title="Fit page width" disabled>100%</button>
+      <button id="zoomIn" class="btn icon" type="button" aria-label="Zoom in" title="Zoom in" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
+    </span>
+    <button id="toggleAll" class="btn" type="button" aria-pressed="false" title="Show all answers" aria-label="Show all answers" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.500-7 10-7 10 7 10 7-3.500 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg><span class="l1" id="toggleText">Show answers</span></button>
+    <a id="download" class="btn" title="Download PDF" aria-label="Download PDF" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg><span class="l2">Download</span></a>
+    <button id="full" class="btn" type="button" title="Fullscreen" aria-label="Fullscreen" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg><span class="l2">Fullscreen</span></button>
+  </div>
+  <main id="pages" tabindex="-1"></main>
+  <div id="message" role="status"></div>
+  <div id="toast" role="status" hidden></div>
+
+  <!-- unsharp mask: brings back the edges of small text and of enlarged code pictures; its numbers are set where it is used -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="sharpen" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
+    <feGaussianBlur id="soften" in="SourceGraphic" stdDeviation="0.9" result="soft"/>
+    <feComposite id="edges" in="SourceGraphic" in2="soft" operator="arithmetic" k2="1.9" k3="-0.9"/>
+  </filter></svg>
+
+  <script type="module">
+    /*
+     * Scratch-to-reveal PDF reader: scratch.html?week=N
+     * Every answer tag in the PDF is covered with a black canvas before its page is drawn.
+     * Readers can also write, highlight and erase; their writing is kept in this browser only.
+     */
+    const PDFJS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/legacy/build/";
+    const pdfPath = week => `output/pdf/Business_Analytics_week_${week}_QP.pdf`;
+    const ANSWER_TAG = /\[\s*(?:Source\s+)?Ans\s*:/gi;
+    const SOURCE_NOTE = /Source\s+note\s*:/gi;                      // the remark under an answer: it gives the answer away too
+    const CLEAR_AT = 0.55;          // share of a cover that must be erased before it goes away
+    const NEAR = "1200px 0px";      // pages this close to the screen are drawn, others are freed
+    const MAX_PIXELS = 16e6;        // canvas limit of phone browsers
+    const BASE_PIXELS = 8e6;        // a page above that limit is drawn this large, plus a full-size piece for the screen
+    const ZOOM_MIN = 0.5, ZOOM_MAX = 4, ZOOM_STEP = 1.2;
+
+    const $ = id => document.getElementById(id);
+    const root = $("pages"), message = $("message"), toggleAll = $("toggleAll");
+    const scroller = document.scrollingElement;
+    const pages = [];               // { n, el, w, h, near, sheet, task, covers, notes, ink }
+    let pdf = null, pdfjs = null, zoom = 1, fitScale = 1, current = 0, dpr = 1;
+    // sizes that land exactly on screen pixels: a page is never stretched, so its text stays sharp
+    const snap = v => Math.round(v * dpr) / dpr;
+    let host = null;                // the portal page around this reader, when there is one
+    try { if (parent !== window && parent.document) host = parent; } catch { /* opened inside another site */ }
+
+    function say(text, url) {
+      message.replaceChildren(Object.assign(document.createElement("p"), { textContent: text }));
+      if (url) message.append(Object.assign(document.createElement("a"), { href: url, target: "_blank", rel: "noopener", textContent: "Open the PDF" }));
+      message.hidden = false;
+    }
+
+    /* ---------- finding the answers in the page text ---------- */
+
+    const textCache = new Map();
+    function pageText(n) {
+      if (!textCache.has(n)) {
+        textCache.set(n, (async () => {
+          const page = await pdf.getPage(n);
+          const { items, styles } = await page.getTextContent();
+          let text = "";
+          const spans = [];
+          for (const it of items) {
+            if (it.str) spans.push({ from: text.length, to: text.length + it.str.length, it, style: styles[it.fontName] });
+            text += it.str + (it.hasEOL ? "\n" : "");
+          }
+          return { text, spans, page };
+        })());
+      }
+      return textCache.get(n);
+    }
+
+    // index just after the bracket that closes the one opened before `from`, or -1
+    function closing(text, from, depth = 1) {
+      for (let i = from; i < text.length; i++) {
+        if (text[i] === "[") depth++;
+        else if (text[i] === "]" && --depth === 0) return i + 1;
+      }
+      return -1;
+    }
+
+    // character ranges of the answer tags on a page: [{ from, to, open }]
+    function answerRanges(text) {
+      const found = [];
+      ANSWER_TAG.lastIndex = 0;
+      for (let m; (m = ANSWER_TAG.exec(text));) {
+        const end = closing(text, ANSWER_TAG.lastIndex);
+        found.push({ from: m.index, to: end < 0 ? text.length : end, open: end < 0 });
+        if (end < 0) break;
+        ANSWER_TAG.lastIndex = end;
+      }
+      return found;
+    }
+
+    const ruler = document.createElement("canvas").getContext("2d");
+    function share(span, chars) {   // how far along a text item its first `chars` characters reach (0-1)
+      const s = span.it.str;
+      if (chars <= 0) return 0;
+      if (chars >= s.length) return 1;
+      ruler.font = `100px ${span.style?.fontFamily || "sans-serif"}`;
+      return ruler.measureText(s.slice(0, chars)).width / (ruler.measureText(s).width || 1);
+    }
+
+    // boxes (in % of the page) that hide one answer, one per text line
+    function boxesFor(range, spans, view) {
+      const lines = [];
+      for (const span of spans) {
+        const a = Math.max(range.from, span.from), b = Math.min(range.to, span.to);
+        if (a >= b || !span.it.str.slice(a - span.from, b - span.from).trim()) continue;
+        const [ta, tb, tc, td, e, f] = span.it.transform;
+        const size = Math.hypot(tc, td) || span.it.height, run = Math.hypot(ta, tb) || 1;
+        const ux = ta / run, uy = tb / run, vx = -uy, vy = ux;
+        const x0 = span.it.width * share(span, a - span.from), x1 = span.it.width * share(span, b - span.from);
+        const up = Math.min(1, span.style?.ascent || .9) * size, down = Math.max(-.35, Math.min(-.22, span.style?.descent || -.25)) * size;
+        const pts = [[x0, down], [x1, down], [x0, up], [x1, up]]
+          .map(([x, y]) => view.convertToViewportPoint(e + ux * x + vx * y, f + uy * x + vy * y));
+        const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+        const box = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+        const line = lines.find(l => Math.min(l.y1, box.y1) - Math.max(l.y0, box.y0) > .5 * Math.min(l.y1 - l.y0, box.y1 - box.y0));
+        if (line) Object.assign(line, { x0: Math.min(line.x0, box.x0), x1: Math.max(line.x1, box.x1), y0: Math.min(line.y0, box.y0), y1: Math.max(line.y1, box.y1) });
+        else lines.push(box);
+      }
+      const pad = 1.5;
+      return lines.map(l => ({ x: l.x0 - pad, y: l.y0 - pad / 2, w: l.x1 - l.x0 + 2 * pad, h: l.y1 - l.y0 + pad }));
+    }
+
+    // a source note runs on until the next clear gap between two lines
+    function noteRanges(text, spans) {
+      return [...text.matchAll(SOURCE_NOTE)].map(m => {
+        let to = m.index, low = null;
+        for (const span of spans) {
+          if (span.to <= m.index) continue;
+          const y = span.it.transform[5];
+          if (low !== null && low - y > 17) break;
+          if (span.it.str.trim()) low = Math.min(low ?? y, y);
+          to = span.to;
+        }
+        return { from: m.index, to, note: true };
+      });
+    }
+
+    async function findAnswers(p, view) {
+      const { text, spans } = await pageText(p.n);
+      const ranges = answerRanges(text);
+      if (p.n > 1) {                // an answer that started on the previous page and ends on this one
+        const before = await pageText(p.n - 1);
+        const last = answerRanges(before.text).pop();
+        if (last?.open) {
+          const end = closing(text, 0);
+          if (end > 0) ranges.unshift({ from: 0, to: end, rest: true });
+        }
+      }
+      ranges.push(...noteRanges(text, spans));
+      ranges.sort((a, b) => a.from - b.from);
+      return ranges.map(r => {
+        let boxes = boxesFor(r, spans, view);
+        if (r.note && boxes.length) {   // one cover over the whole note
+          const x = Math.min(...boxes.map(b => b.x)), y = Math.min(...boxes.map(b => b.y));
+          boxes = [{ x, y, w: Math.max(...boxes.map(b => b.x + b.w)) - x, h: Math.max(...boxes.map(b => b.y + b.h)) - y }];
+        }
+        return { rest: r.rest, note: r.note, boxes };
+      }).filter(a => a.boxes.length);
+    }
+
+    /* ---------- covers ---------- */
+
+    const brush = height => Math.min(13, Math.max(7, height * .45));   // brush radius in screen pixels
+    function addCover(p, answer) {
+      const parts = answer.boxes.map((b, i) => {
+        const c = document.createElement("canvas");
+        c.className = "cover";
+        c.style.cssText = `left:${b.x / p.w * 100}%;top:${b.y / p.h * 100}%;width:${b.w / p.w * 100}%;height:${b.h / p.h * 100}%`;
+        if (i === 0) {
+          c.tabIndex = 0;
+          c.setAttribute("role", "button");
+          c.setAttribute("aria-label", answer.note ? "Hidden note about the answer. It opens with the answer." : "Hidden answer. Scratch it, or press Enter to show it.");
+        }
+        return c;
+      });
+      let detail = 0;               // canvas pixels per PDF point
+      const resize = d => {
+        detail = d;
+        parts.forEach((c, i) => {
+          c.width = Math.max(8, Math.round(answer.boxes[i].w * d));
+          c.height = Math.max(8, Math.round(answer.boxes[i].h * d));
+        });
+      };
+      const paint = () => parts.forEach((c, i) => {
+        const g = c.getContext("2d", { willReadFrequently: true });
+        g.globalCompositeOperation = "source-over";
+        g.fillStyle = "#000";
+        g.fillRect(0, 0, c.width, c.height);
+        const label = answer.note ? "Note: opens with the answer" : "Scratch here";
+        g.font = `600 ${Math.round(answer.note ? 8 * detail : c.height * .52)}px "Inter", "Segoe UI", system-ui, sans-serif`;
+        if (i || g.measureText(label).width > c.width - 12) return;
+        g.fillStyle = "#cfd6dd";
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.fillText(label, c.width / 2, c.height / 2 + 1);
+      });
+      const cover = {
+        rest: answer.rest, parts, done: false, touched: false,
+        sharp(scale) {              // match the zoom, unless the reader is already scratching here
+          const d = Math.min(9, Math.max(3, Math.ceil(scale)));
+          if (d === detail || cover.touched) return;
+          resize(d);
+          paint();
+        },
+        hide() { paint(); cover.done = cover.touched = false; parts.forEach(c => { c.hidden = false; }); },
+        reveal() {
+          const focused = parts.includes(document.activeElement);
+          cover.done = true;
+          parts.forEach(c => { c.hidden = true; });
+          if (focused) root.focus({ preventScroll: true });
+          cover.then?.reveal();       // the source note under this answer
+        }
+      };
+
+      let last = null, checked = 0;
+      const erased = () => {
+        let clear = 0, all = 0;
+        for (const c of parts) {
+          const d = c.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, c.width, c.height).data;
+          for (let i = 3; i < d.length; i += 16) { all++; if (d[i] < 128) clear++; }
+        }
+        return clear / all;
+      };
+      const scratch = (x, y, from = last) => {
+        cover.touched = true;
+        for (const c of parts) {
+          const r = c.getBoundingClientRect(), edge = c.clientLeft;     // edge: the invisible touch border
+          const left = r.left + edge, top = r.top + edge, high = r.height - 2 * edge;
+          const k = c.width / (r.width - 2 * edge), q = c.height / high;
+          const g = c.getContext("2d", { willReadFrequently: true });
+          g.globalCompositeOperation = "destination-out";
+          g.lineCap = g.lineJoin = "round";
+          g.lineWidth = brush(high) * 2 * Math.max(k, q);
+          g.beginPath();
+          g.moveTo(((from?.x ?? x) - left) * k, ((from?.y ?? y) - top) * q);
+          g.lineTo((x - left) * k + .01, (y - top) * q);
+          g.stroke();
+        }
+        last = { x, y };
+      };
+      const finish = () => { if (last && !cover.done && erased() > CLEAR_AT) cover.reveal(); };
+      cover.rub = (from, to) => {   // the eraser tool passing over the page
+        if (cover.done || !parts.some(c => {
+          const r = c.getBoundingClientRect();
+          return Math.max(from.x, to.x) > r.left - 7 && Math.min(from.x, to.x) < r.right + 7 && Math.max(from.y, to.y) > r.top - 7 && Math.min(from.y, to.y) < r.bottom + 7;
+        })) return;
+        scratch(to.x, to.y, from);
+        if (erased() > CLEAR_AT) cover.reveal();
+        last = null;
+      };
+
+      for (const c of parts) {
+        c.addEventListener("pointerdown", e => {
+          if (e.button) return;
+          e.preventDefault();
+          try { c.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
+          last = null;
+          scratch(e.clientX, e.clientY);
+        });
+        c.addEventListener("pointermove", e => {
+          if (!last || cover.done) return;
+          for (const m of e.getCoalescedEvents?.() ?? []) scratch(m.clientX, m.clientY);
+          scratch(e.clientX, e.clientY);
+          if (e.timeStamp - checked > 60) { checked = e.timeStamp; finish(); }
+        });
+        for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) c.addEventListener(type, () => { finish(); last = null; });
+        c.addEventListener("keydown", e => {
+          if (e.key !== "Enter" && e.key !== " ") return;
+          e.preventDefault();
+          cover.reveal();
+        });
+      }
+      cover.sharp(fullWidth(p) / p.w);
+      p.el.append(...parts);
+      if (answer.note && p.covers.length) p.covers.at(-1).then = cover;
+      p.covers.push(cover);
+    }
+
+    /* ---------- drawing pages ---------- */
+
+    function size(p) {
+      const w = snap(p.w * fitScale * zoom);
+      p.el.style.width = `${w}px`;
+      p.el.style.height = `${snap(p.h * fitScale * zoom)}px`;
+      p.el.style.marginLeft = `${snap(Math.max(0, (scroller.clientWidth - 2 * snap(10) - w) / 2))}px`;
+    }
+
+    function fit() {
+      dpr = window.devicePixelRatio || 1;
+      document.documentElement.style.setProperty("--gap", `${snap(10)}px`);
+      document.documentElement.style.setProperty("--bar", `${snap(40)}px`);
+      const widest = pages[0]?.w || 595;
+      fitScale = Math.min(scroller.clientWidth - 2 * snap(10), 1000) / widest;
+    }
+
+    // canvas pixels for a page: one per screen pixel, as far as the limit allows
+    const fullWidth = p => Math.round(snap(p.w * fitScale * zoom) * dpr);
+    const fullHeight = p => Math.round(snap(p.h * fitScale * zoom) * dpr);
+    const tooLarge = p => fullWidth(p) * fullHeight(p) > MAX_PIXELS;
+    function pixels(p, limit = MAX_PIXELS) {
+      const w = fullWidth(p), h = fullHeight(p), k = Math.min(1, Math.sqrt(limit / (w * h)));
+      return [Math.round(w * k), Math.round(h * k)];
+    }
+
+    // everything drawn on g after this gets sharper edges (browsers without canvas filters: no change)
+    function sharpen(g, softness, amount) {
+      $("soften").setAttribute("stdDeviation", softness.toFixed(2));
+      $("edges").setAttribute("k2", (1 + amount).toFixed(2));
+      $("edges").setAttribute("k3", (-amount).toFixed(2));
+      g.filter = "url(#sharpen)";
+    }
+
+    // PDF.js enlarges pictures into hard squares. Draw them smoothly instead, then bring the edges back:
+    // the more a picture is enlarged, the wider the softness to undo.
+    function smoothPictures(g) {
+      const plain = g.drawImage;
+      g.imageSmoothingQuality = "high";
+      Object.defineProperty(g, "imageSmoothingEnabled", { get: () => true, set() {} });
+      g.drawImage = function (img, ...at) {
+        const m = g.getTransform(), [sx, sy, sw, sh, dx, dy, dw, dh] = at;
+        const grow = at.length === 8 ? Math.min(dw * m.a / sw, dh * m.d / sh) : 0;
+        if (m.b || m.c || !(grow > 1.05) || sw < 4 || sh < 4 || !("filter" in g)) return plain.call(g, img, ...at);
+        // only the part that falls on this canvas, with room for the blur
+        const x = dx * m.a + m.e, y = dy * m.d + m.f, room = Math.ceil(grow * 3) + 2;
+        const x0 = Math.floor(Math.max(x, -room)), y0 = Math.floor(Math.max(y, -room));
+        const x1 = Math.ceil(Math.min(x + dw * m.a, g.canvas.width + room)), y1 = Math.ceil(Math.min(y + dh * m.d, g.canvas.height + room));
+        if (x1 <= x0 || y1 <= y0) return;
+        const piece = document.createElement("canvas");
+        piece.width = x1 - x0;
+        piece.height = y1 - y0;
+        const pg = piece.getContext("2d");
+        pg.imageSmoothingQuality = "high";
+        sharpen(pg, grow * .7, Math.min(1.6, (grow - 1) * 1.6));
+        pg.drawImage(img, sx, sy, sw, sh, x - x0, y - y0, dw * m.a, dh * m.d);
+        g.save();
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        plain.call(g, piece, x0, y0);
+        g.restore();
+        piece.width = piece.height = 0;
+      };
+    }
+
+    // a canvas with the part x, y, w, h of a page that is `width` pixels wide; keep(task) receives the running task
+    async function render(p, page, width, [x, y, w, h], keep) {
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const g = canvas.getContext("2d", { alpha: false });
+      smoothPictures(g);
+      const task = page.render({ canvasContext: g, viewport: page.getViewport({ scale: width / p.w, offsetX: -x, offsetY: -y }) });
+      keep(task);
+      try { await task.promise; } catch (error) { canvas.width = canvas.height = 0; throw error; }
+      // small text is thin and grey: make it darker, less and less as it grows
+      const amount = Math.min(.9, (4 - width / p.w) * .47);
+      if (amount < .05 || !("filter" in g)) return canvas;
+      const out = document.createElement("canvas");
+      out.width = w;
+      out.height = h;
+      const og = out.getContext("2d", { alpha: false });
+      sharpen(og, .9, amount);
+      og.drawImage(canvas, 0, 0);
+      canvas.width = canvas.height = 0;
+      return out;
+    }
+
+    function dropDetail(p) {
+      p.detailTask?.cancel();
+      p.detailTask = null;
+      if (!p.detail) return;
+      p.detail.canvas.width = p.detail.canvas.height = 0;
+      p.detail.canvas.remove();
+      p.detail = null;
+    }
+
+    // far zoomed in: the part of the page on screen is drawn again, one canvas pixel per screen pixel
+    async function drawDetail(p) {
+      if (!p.near || !p.sheet || !tooLarge(p)) { dropDetail(p); return; }
+      const W = fullWidth(p), H = fullHeight(p), r = p.el.getBoundingClientRect();
+      const clip = (v, max) => Math.min(max, Math.max(0, Math.round(v * dpr)));
+      const see = [clip(-r.left, W), clip(-r.top, H), clip(scroller.clientWidth - r.left, W), clip(window.innerHeight - r.top, H)];
+      if (see[2] <= see[0] || see[3] <= see[1]) { dropDetail(p); return; }
+      const has = p.detail;
+      if (has && has.W === W && see[0] >= has.at[0] && see[1] >= has.at[1] && see[2] <= has.at[2] && see[3] <= has.at[3]) return;
+      const roomX = Math.round(scroller.clientWidth * dpr * .15), roomY = Math.round(window.innerHeight * dpr * .4);
+      const at = [Math.max(0, see[0] - roomX), Math.max(0, see[1] - roomY), Math.min(W, see[2] + roomX), Math.min(H, see[3] + roomY)];
+      p.detailTask?.cancel();
+      let mine = null;
+      try {
+        const page = await pdf.getPage(p.n);
+        const canvas = await render(p, page, W, [at[0], at[1], at[2] - at[0], at[3] - at[1]], task => { p.detailTask?.cancel(); mine = p.detailTask = task; });
+        if (p.detailTask !== mine || !p.near || !p.sheet || W !== fullWidth(p)) { canvas.width = canvas.height = 0; return; }
+        dropDetail(p);
+        canvas.className = "detail";
+        Object.assign(canvas.style, { left: `${at[0] / W * 100}%`, top: `${at[1] / H * 100}%`, width: `${(at[2] - at[0]) / W * 100}%`, height: `${(at[3] - at[1]) / H * 100}%` });
+        p.sheet.after(canvas);
+        p.detail = { canvas, W, at };
+      } catch (error) {
+        if (error?.name !== "RenderingCancelledException") console.error(error);   // the page itself is still there
+      }
+    }
+    let detailTimer = null;
+    function detailSoon() {
+      clearTimeout(detailTimer);
+      detailTimer = setTimeout(() => pages.forEach(p => { if (p.near) drawDetail(p); }), 100);
+    }
+
+    async function draw(p) {
+      const job = p.job = {};
+      const stale = () => p.job !== job || !p.near;
+      try {
+        const page = await pdf.getPage(p.n);
+        const base = page.getViewport({ scale: 1 });
+        if (base.width !== p.w || base.height !== p.h) { p.w = base.width; p.h = base.height; size(p); }
+        if (!p.covers) {            // covers first: the answer is never on screen uncovered
+          p.finding ??= findAnswers(p, base);
+          const answers = await p.finding;
+          if (!p.covers) { p.covers = []; answers.forEach(a => addCover(p, a)); }
+        }
+        if (stale()) return;
+        p.covers.forEach(c => c.sharp(fullWidth(p) / p.w));
+        const [width, height] = pixels(p, tooLarge(p) ? BASE_PIXELS : MAX_PIXELS);
+        p.task?.cancel();
+        const sheet = await render(p, page, width, [0, 0, width, height], task => { p.task = task; });
+        if (stale()) { sheet.width = sheet.height = 0; return; }
+        free(p, true);
+        sheet.className = "sheet";
+        p.sheet = sheet;
+        p.el.querySelector(".note")?.remove();
+        p.el.prepend(p.sheet);
+        paintInk(p);
+        drawDetail(p);
+      } catch (error) {
+        if (error?.name === "RenderingCancelledException" || stale()) return;
+        console.error(error);
+        p.finding = null;
+        p.el.querySelector(".note")?.remove();
+        p.el.append(Object.assign(document.createElement("p"), { className: "note", textContent: "This page could not be loaded." }));
+      }
+    }
+
+    function free(p, redrawn = false) {
+      if (!redrawn || !tooLarge(p)) dropDetail(p);
+      if (p.ink && !p.near) { p.ink.width = p.ink.height = 0; p.ink.remove(); p.ink = null; }
+      if (!p.sheet) return;
+      p.sheet.width = p.sheet.height = 0;
+      p.sheet.remove();
+      p.sheet = null;
+    }
+
+    const byEl = new Map();
+    function onNear(entries) {
+      for (const e of entries) {
+        const p = byEl.get(e.target);
+        if (p.near === e.isIntersecting) continue;
+        p.near = e.isIntersecting;
+        if (p.near) draw(p);
+        else { p.job = null; p.task?.cancel(); p.task = null; free(p); if (pdf) pdf.getPage(p.n).then(page => { if (!p.near) page.cleanup(); }); }
+      }
+    }
+    function watchPages() {
+      let watcher;
+      try { watcher = new IntersectionObserver(onNear, { root: document, rootMargin: NEAR }); }   // this page runs in an iframe
+      catch { watcher = new IntersectionObserver(onNear, { rootMargin: NEAR }); }
+      pages.forEach(p => watcher.observe(p.el));
+    }
+
+    /* ---------- toolbar ---------- */
+
+    function showPageNumber() {
+      const line = window.innerHeight * .4;
+      let lo = 0, hi = pages.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        if (pages[mid].el.getBoundingClientRect().top <= line) lo = mid; else hi = mid - 1;
+      }
+      current = lo;
+      if (document.activeElement !== $("pageNo")) $("pageNo").value = lo + 1;
+    }
+
+    let redrawTimer = null;
+    function relayout(change) {     // keep the same spot of the same page on screen
+      const p = pages[current], before = p.el.getBoundingClientRect();
+      const mid = window.innerHeight / 2, at = (mid - before.top) / before.height;
+      const midX = scroller.clientWidth / 2, atX = (midX - before.left) / before.width;
+      change();
+      pages.forEach(size);
+      const after = p.el.getBoundingClientRect();
+      scroller.scrollBy({ left: after.left + atX * after.width - midX, top: after.top + at * after.height - mid, behavior: "instant" });
+      clearTimeout(redrawTimer);
+      redrawTimer = setTimeout(() => pages.forEach(q => { if (q.near) draw(q); }), 120);
+      $("zoomOut").disabled = zoom <= ZOOM_MIN + .001;
+      $("zoomIn").disabled = zoom >= ZOOM_MAX - .001;
+      $("zoomFit").textContent = `${Math.round(zoom * 100)}%`;
+      showPageNumber();
+    }
+    const ratioChanged = () => dpr !== (window.devicePixelRatio || 1);
+    const setZoom = z => relayout(() => { zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z)); if (ratioChanged()) fit(); });
+
+    function setAll(show) {
+      root.classList.toggle("show-all", show);
+      $("toggleText").textContent = show ? "Hide answers" : "Show answers";
+      toggleAll.title = show ? "Hide all answers" : "Show all answers";
+      toggleAll.setAttribute("aria-label", toggleAll.title);
+      toggleAll.setAttribute("aria-pressed", String(show));
+      if (!show) pages.forEach(p => p.covers?.forEach(c => c.hide()));
+    }
+
+    function goTo(n) {
+      const p = pages[Math.min(pages.length, Math.max(1, n)) - 1];
+      scroller.scrollBy({ top: p.el.getBoundingClientRect().top - snap(40) - snap(10), behavior: "instant" });
+    }
+
+    function setUpBar(week, url) {
+      $("weekName").textContent = `Week-${week}`;
+      $("download").href = url;
+      $("download").download = url.split("/").pop().split("?")[0];
+      $("download").hidden = false;
+      const box = host?.document.getElementById("pdfContainer") ?? document.documentElement;
+      const doc = box.ownerDocument;
+      $("full").hidden = !doc.fullscreenEnabled;
+      $("full").addEventListener("click", () => {
+        if (doc.fullscreenElement) doc.exitFullscreen();
+        else box.requestFullscreen().catch(() => toast("This browser did not allow fullscreen."));
+      });
+      doc.addEventListener("fullscreenchange", () => {
+        const on = !!doc.fullscreenElement;
+        $("full").classList.toggle("on", on);
+        $("full").title = on ? "Exit fullscreen" : "Fullscreen";
+        $("full").setAttribute("aria-label", $("full").title);
+      });
+    }
+    $("home").addEventListener("click", async e => {
+      if (typeof host?.returnToCenter !== "function" || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      e.preventDefault();
+      if (host.document.fullscreenElement) await host.document.exitFullscreen().catch(() => {});
+      host.returnToCenter();
+    });
+
+    let toastTimer = null;
+    function toast(text) {
+      $("toast").textContent = text;
+      $("toast").hidden = false;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { $("toast").hidden = true; }, 3500);
+    }
+
+    /* ---------- writing, highlighting, erasing ---------- */
+
+    const COLORS = {
+      pen: [["#1d4ed8", "Blue"], ["#d92020", "Red"], ["#15803d", "Green"], ["#182029", "Black"]],
+      marker: [["#ffe45c", "Yellow"], ["#a5efb0", "Green"], ["#ffbcd6", "Pink"], ["#a9dcff", "Blue"]]
+    };
+    const WIDTH = { pen: 1.5, marker: 11 };     // in PDF points
+    const ERASER = 9;                           // eraser radius in screen pixels
+    const memory = {
+      get(key) { try { return localStorage.getItem(key); } catch { return null; } },
+      set(key, value) { try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value); return true; } catch { return false; } }
+    };
+    const picked = { pen: 0, marker: 0 };
+    let tool = "move", writer = "pen", notesKey = "", saveTimer = null;
+    const history = [];                         // undo steps: [[page, its strokes before], ...]
+
+    function trace(g, s, k) {                   // draw one stroke, k canvas pixels per PDF point
+      const p = s.p, n = p.length / 2;
+      g.strokeStyle = COLORS[s.t][s.c][0];
+      g.lineWidth = WIDTH[s.t] * k;
+      g.lineCap = g.lineJoin = "round";
+      g.beginPath();
+      if (n === 1) { g.moveTo(p[0] * k, p[1] * k); g.lineTo(p[0] * k + .01, p[1] * k); }
+      else {
+        const mid = i => [(p[2 * i] + p[2 * i + 2]) / 2 * k, (p[2 * i + 1] + p[2 * i + 3]) / 2 * k];
+        g.moveTo(p[0] * k, p[1] * k);
+        for (let i = 1; i < n - 1; i++) g.quadraticCurveTo(p[2 * i] * k, p[2 * i + 1] * k, ...mid(i));
+        g.lineTo(p[2 * n - 2] * k, p[2 * n - 1] * k);
+      }
+      g.stroke();
+    }
+
+    function inkCanvas(p) {
+      const c = document.createElement("canvas");
+      c.className = "ink";
+      [c.width, c.height] = pixels(p);
+      p.el.append(c);
+      return c;
+    }
+
+    function paintInk(p) {
+      if (!p.near || !p.notes.length) { if (p.ink) { p.ink.width = p.ink.height = 0; p.ink.remove(); p.ink = null; } return; }
+      const [w, h] = pixels(p);
+      if (!p.ink) p.ink = inkCanvas(p);
+      else if (p.ink.width !== w || p.ink.height !== h) { p.ink.width = w; p.ink.height = h; }
+      const g = p.ink.getContext("2d");
+      g.clearRect(0, 0, w, h);
+      for (const s of p.notes) trace(g, s, w / p.w);
+    }
+
+    function changed(step) {
+      history.push(step);
+      if (history.length > 100) history.shift();
+      sync();
+    }
+    function sync() {
+      $("undo").disabled = !history.length;
+      $("wipe").disabled = !pages.some(p => p.notes.length);
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(save, 400);
+    }
+    function undo() {
+      for (const [p, before] of history.pop() ?? []) { p.notes = before; paintInk(p); }
+      sync();
+    }
+
+    // kept in this browser only: points in tenths of a PDF point, each as the step from the one before
+    function save() {
+      clearTimeout(saveTimer);
+      saveTimer = null;
+      if (!notesKey) return;
+      const all = {};
+      for (const p of pages) if (p.notes.length) all[p.n] = p.notes.map(s => [s.t[0], s.c, s.p.map((v, i) => Math.round(v * 10) - (i > 1 ? Math.round(s.p[i - 2] * 10) : 0))]);
+      if (!memory.set(notesKey, Object.keys(all).length ? JSON.stringify(all) : null)) toast("Your new writing could not be saved in this browser.");
+    }
+    function restore() {
+      try {
+        for (const [n, list] of Object.entries(JSON.parse(memory.get(notesKey)) ?? {})) {
+          const p = pages[n - 1];
+          if (p) p.notes = list.map(([t, c, d]) => {
+            const q = [...d];
+            for (let i = 2; i < q.length; i++) q[i] += q[i - 2];
+            return { t: t === "m" ? "marker" : "pen", c: COLORS.pen[c] ? c : 0, p: q.map(v => v / 10) };
+          });
+        }
+      } catch { /* unreadable notes: start clean */ }
+    }
+
+    // strokes of a page without the parts within `r` of the line a-b
+    function rubOut(notes, a, b, r) {
+      const far = (x, y, d) => {
+        const dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+        return Math.hypot(x - a.x - t * dx, y - a.y - t * dy) > d;
+      };
+      let hit = false;
+      const out = notes.flatMap(s => {
+        const d = r + WIDTH[s.t] / 2, dense = [];
+        for (let i = 0; i < s.p.length; i += 2) {       // fill long gaps so that the cut is clean
+          const x = s.p[i], y = s.p[i + 1], px = s.p[i - 2] ?? x, py = s.p[i - 1] ?? y;
+          const steps = Math.max(1, Math.ceil(Math.hypot(x - px, y - py) / 2));
+          for (let j = i ? 1 : steps; j <= steps; j++) dense.push(px + (x - px) * j / steps, py + (y - py) * j / steps);
+        }
+        const parts = [[]];
+        let cut = false;
+        for (let i = 0; i < dense.length; i += 2) {
+          if (far(dense[i], dense[i + 1], d)) parts.at(-1).push(dense[i], dense[i + 1]);
+          else { cut = true; if (parts.at(-1).length) parts.push([]); }
+        }
+        if (!cut) return [s];
+        hit = true;
+        return parts.filter(q => q.length > 2).map(q => ({ ...s, p: q }));
+      });
+      return hit ? out : notes;
+    }
+
+    let act = null;                             // the stroke or erasing in progress
+    let penSeen = false;                        // a stylus is in use: fingers then scroll
+    const fingers = new Map();
+
+    function begin(e, el) {
+      const p = byEl.get(el);
+      if (!p) return;
+      const at = { x: e.clientX, y: e.clientY };
+      act = { id: e.pointerId, p, tool, last: at, before: p.notes };
+      if (tool !== "eraser") {
+        act.stroke = { t: tool, c: picked[tool], p: [] };
+        act.live = inkCanvas(p);
+      }
+      root.setPointerCapture(e.pointerId);
+      proceed(at);
+    }
+
+    function proceed(at) {
+      const { p, last } = act, r = p.el.getBoundingClientRect(), k = p.w / r.width;
+      const x = Math.min(p.w, Math.max(0, (at.x - r.left) * k)), y = Math.min(p.h, Math.max(0, (at.y - r.top) * k));
+      if (act.stroke) {
+        const q = act.stroke.p, n = q.length;
+        if (n && Math.hypot(x - q[n - 2], y - q[n - 1]) < .7) return;
+        q.push(Math.round(x * 10) / 10, Math.round(y * 10) / 10);
+      } else {
+        p.covers?.forEach(c => c.rub(last, at));
+        p.notes = rubOut(p.notes, { x: (last.x - r.left) * k, y: (last.y - r.top) * k }, { x, y }, ERASER * k);
+      }
+      act.last = at;
+      act.frame ??= requestAnimationFrame(show);
+    }
+
+    function show() {
+      if (!act) return;
+      act.frame = null;
+      if (!act.stroke) { paintInk(act.p); return; }
+      const g = act.live.getContext("2d");
+      g.clearRect(0, 0, act.live.width, act.live.height);
+      trace(g, act.stroke, act.live.width / act.p.w);
+    }
+
+    function finish(keep = true) {
+      if (!act) return;
+      const { p, stroke, live, before, frame } = act;
+      act = null;
+      if (frame) cancelAnimationFrame(frame);
+      if (live) { live.width = live.height = 0; live.remove(); }
+      if (stroke && keep) p.notes = [...before, stroke];
+      if (!keep) p.notes = before;
+      if (p.notes !== before) changed([[p, before]]);
+      paintInk(p);
+    }
+
+    root.addEventListener("pointerdown", e => {
+      if (tool === "move" || e.button) return;
+      if (e.pointerType === "pen") penSeen = true;
+      if (e.pointerType === "touch") {
+        fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (fingers.size > 1 || penSeen) { if (act?.id !== e.pointerId) finish(false); return; }   // two fingers scroll
+      }
+      const el = e.target.closest(".page");
+      if (!el || act) return;
+      e.preventDefault();
+      document.activeElement?.blur();
+      begin(e, el);
+    });
+    root.addEventListener("pointermove", e => {
+      const f = fingers.get(e.pointerId);
+      if (f && !act) {
+        scroller.scrollBy({ left: (f.x - e.clientX) / fingers.size, top: (f.y - e.clientY) / fingers.size, behavior: "instant" });
+        f.x = e.clientX; f.y = e.clientY;
+        return;
+      }
+      if (act?.id !== e.pointerId) return;
+      const steps = e.getCoalescedEvents?.() ?? [];
+      for (const m of steps.length ? steps : [e]) proceed({ x: m.clientX, y: m.clientY });
+    });
+    for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) root.addEventListener(type, e => {
+      fingers.delete(e.pointerId);
+      if (act?.id === e.pointerId) finish();
+    });
+
+    function pick(name) {
+      finish();
+      tool = name;
+      fingers.clear();
+      if (COLORS[name]) writer = name;
+      document.body.dataset.tool = name;
+      document.querySelectorAll("[data-pick]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.pick === name)));
+      document.querySelectorAll(".swatch").forEach((b, i) => {
+        const [color, label] = COLORS[writer][i];
+        b.style.setProperty("--c", color);
+        b.title = `${label} ${writer === "pen" ? "pen" : "highlighter"}`;
+        b.setAttribute("aria-label", b.title);
+        b.setAttribute("aria-checked", String(picked[writer] === i && name === writer));
+      });
+      // the bar button shows the tool in use
+      $("toolIcon").replaceChildren(document.querySelector(`[data-pick="${name === "move" ? "marker" : name}"] svg`).cloneNode(true));
+      $("toolsBtn").classList.toggle("on", name !== "move");
+    }
+
+    function setUpTools() {
+      let pinned = memory.get("ba-tools-open") === "1", timer = null;
+      const open = on => { $("panel").hidden = !on; $("toolsBtn").setAttribute("aria-expanded", String(on)); };
+      const pin = on => { pinned = on; open(on); memory.set("ba-tools-open", on ? "1" : null); };
+      $("tools").addEventListener("pointerenter", e => { if (e.pointerType === "mouse" && !$("toolsBtn").disabled) { clearTimeout(timer); open(true); } });
+      $("tools").addEventListener("pointerleave", e => { if (e.pointerType === "mouse") { clearTimeout(timer); timer = setTimeout(() => open(pinned), 250); } });
+      $("toolsBtn").addEventListener("click", () => pin(!pinned));
+      document.querySelectorAll("[data-pick]").forEach(b => b.addEventListener("click", () => pick(b.dataset.pick)));
+      document.querySelectorAll(".swatch").forEach((b, i) => b.addEventListener("click", () => { picked[writer] = i; pick(writer); }));
+      $("undo").addEventListener("click", undo);
+      $("wipe").addEventListener("click", () => {
+        const step = pages.filter(p => p.notes.length).map(p => [p, p.notes]);
+        step.forEach(([p]) => { p.notes = []; paintInk(p); });
+        changed(step);
+        toast("Your writing is cleared. Undo brings it back.");
+      });
+      window.addEventListener("keydown", e => {
+        if (e.target.matches?.("input") || e.altKey) return;
+        const key = e.key.toLowerCase();
+        if ((e.ctrlKey || e.metaKey) && key === "z" && !e.shiftKey) { e.preventDefault(); undo(); return; }
+        if (e.ctrlKey || e.metaKey) return;
+        const name = { v: "move", escape: "move", p: "pen", h: "marker", e: "eraser" }[key];
+        if (name) pick(name);
+        else if (key === "[") host?.toggleDrawer?.();
+      });
+      window.addEventListener("pagehide", () => { if (saveTimer) save(); });
+      $("toolsBtn").disabled = false;
+      open(pinned);
+      pick("move");
+      sync();
+    }
+
+    /* ---------- start ---------- */
+
+    async function start() {
+      const asked = new URLSearchParams(location.search).get("week") ?? "";
+      if (!/^(?:[1-9]|1[0-2])$/.test(asked)) { say("Please choose a week from 1 to 12."); return; }
+      const version = new URLSearchParams(location.search).get("v") ?? "";
+      const url = pdfPath(asked) + (/^[0-9a-f]{12}$/.test(version) ? `?v=${version}` : "");
+      setUpBar(asked, url);
+      document.title = `BA Week ${asked} — scratch to see the answer`;
+      say(`Loading Week-${asked}…`);
+      try {
+        pdfjs = await import(`${PDFJS}pdf.min.mjs`);
+        pdfjs.GlobalWorkerOptions.workerSrc = `${PDFJS}pdf.worker.min.mjs`;
+        const task = pdfjs.getDocument({ url, disableAutoFetch: true, disableStream: true, rangeChunkSize: 262144, isEvalSupported: false });
+        task.onProgress = ({ loaded, total }) => {
+          if (!pdf && total > 0 && loaded > 1048576) say(`Loading Week-${asked}… ${Math.min(99, Math.floor(loaded / total * 100))}%`);
+        };
+        const doc = await task.promise;
+        const first = (await doc.getPage(1)).getViewport({ scale: 1 });
+        pdf = doc;
+        for (let n = 1; n <= doc.numPages; n++) {
+          const el = document.createElement("section");
+          el.className = "page";
+          el.setAttribute("aria-label", `Page ${n}`);
+          const p = { n, el, w: first.width, h: first.height, near: false, sheet: null, task: null, covers: null, notes: [], ink: null };
+          pages.push(p);
+          byEl.set(el, p);
+        }
+        fit();
+        pages.forEach(size);
+        root.append(...pages.map(p => p.el));
+        fit();                      // again, now that the scrollbar takes its space
+        pages.forEach(size);
+      } catch (error) {
+        console.error(error);
+        say("The PDF could not be loaded here.", url);
+        return;
+      }
+      message.hidden = true;
+      notesKey = `ba-notes-${asked}-${pdf.fingerprints[0]}`;
+      restore();
+      setUpTools();
+      watchPages();
+      $("pageCount").textContent = `/ ${pages.length}`;
+      showPageNumber();
+      for (const id of ["zoomOut", "zoomIn", "zoomFit", "toggleAll", "pageNo"]) $(id).disabled = false;
+      $("pageNo").addEventListener("focus", e => e.target.select());
+      $("pageNo").addEventListener("keydown", e => { if (e.key === "Enter") e.target.blur(); });
+      $("pageNo").addEventListener("change", e => { const n = parseInt(e.target.value, 10); if (n) goTo(n); });
+      $("pageNo").addEventListener("blur", () => requestAnimationFrame(showPageNumber));
+      $("zoomFit").addEventListener("click", () => setZoom(1));
+      $("zoomOut").addEventListener("click", () => setZoom(zoom / ZOOM_STEP));
+      $("zoomIn").addEventListener("click", () => setZoom(zoom * ZOOM_STEP));
+      toggleAll.addEventListener("click", () => setAll(!root.classList.contains("show-all")));
+      let ticking = false, width = scroller.clientWidth;
+      window.addEventListener("scroll", () => {
+        if (ticking) return;
+        ticking = true;
+        requestAnimationFrame(() => { ticking = false; showPageNumber(); if (ratioChanged()) relayout(fit); });
+        detailSoon();
+      }, { passive: true });
+      window.addEventListener("resize", () => {
+        if (scroller.clientWidth === width && !ratioChanged()) return;
+        width = scroller.clientWidth;
+        relayout(fit);
+      });
+      // browser zoom, or a move to another monitor: the size of a screen pixel changes, sometimes without a resize
+      (function watchRatio() {
+        const r = window.devicePixelRatio || 1;
+        matchMedia(`(min-resolution: ${r - .005}dppx) and (max-resolution: ${r + .005}dppx)`).addEventListener?.("change", () => {
+          width = scroller.clientWidth;
+          relayout(fit);
+          watchRatio();
+        }, { once: true });
+      })();
+    }
+    start();
+  </script>
+</body>
+</html>
