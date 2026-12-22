@@ -6,6 +6,7 @@
   <meta name="robots" content="noindex">
   <title>BA Week PDF — scratch to see the answer</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <style>
     :root { color-scheme: light only; --ink: #182029; --line: #353b41; --blue: #2462d6; --sky: #bfe3f6; --bar: 40px; --gap: 10px; }
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -55,6 +56,16 @@
     body:not([data-tool="move"]) .cover { pointer-events: none; }
 
     #message { position: fixed; inset: var(--bar) 0 0; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 20px; text-align: center; color: #fff; font-size: 15px; }
+    /* the loading card: the same look as the one the portal had */
+    #message.loading { background: #525659; place-content: start center; padding-top: 24px; }
+    .card { width: min(420px, calc(100vw - 32px)); padding: 20px 22px; background: #fff; color: #4b535b; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 4px 0 var(--ink); font-weight: 500; }
+    .card h1 { font: 800 17px/1.4 "Plus Jakarta Sans", "Inter", "Segoe UI", system-ui, sans-serif; color: var(--ink); }
+    .card .track { height: 8px; margin: 14px 0 6px; background: #f9f9f6; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+    .card .track i { display: block; height: 100%; width: 0; background: var(--blue); transition: width .2s linear; }
+    .card .count { font: 600 12.5px/1.5 ui-monospace, Consolas, Menlo, monospace; }
+    .card .hint { margin-top: 6px; font-size: 13.5px; line-height: 1.5; }
+    .page > .wait { position: absolute; left: 0; right: 0; text-align: center; color: #5f666d; font-weight: 500; }
+
     #message a { color: #fff; background: var(--blue); border: 1px solid #fff; border-radius: 10px; padding: 9px 16px; text-decoration: none; }
     #toast { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 11; max-width: calc(100vw - 24px); padding: 8px 14px; color: #fff; background: var(--ink); border-radius: 10px; }
 
@@ -139,6 +150,168 @@
       message.replaceChildren(Object.assign(document.createElement("p"), { textContent: text }));
       if (url) message.append(Object.assign(document.createElement("a"), { href: url, target: "_blank", rel: "noopener", textContent: "Open the PDF" }));
       message.hidden = false;
+    }
+
+    /* ---------- loading: every byte is counted, so the percentage on screen is a real one ---------- */
+
+    const CHUNK = 65536;            // PDF.js asks for the file in pieces of this size
+    const TAIL = 65536;             // the end of the file holds its table of contents: it is fetched right away
+    const LIBRARY = { "pdf.min.mjs": [398237, 97e3], "pdf.worker.min.mjs": [1417586, 339e3] };   // unpacked size, size on the way
+    const wire = [];                // running and finished downloads: { got, size }
+    const track = size => { const part = { got: 0, size }; wire.push(part); pages.forEach(p => p.wait?.parts.push(part)); return part; };
+    const sum = (parts, key) => parts.reduce((all, part) => all + part[key], 0);
+    const pause = ms => new Promise(done => {  // cut short when the browser says it is online again
+      const end = () => { clearTimeout(timer); window.removeEventListener("online", end); done(); };
+      const timer = setTimeout(end, ms);
+      window.addEventListener("online", end);
+    });
+    let lost = false;               // the connection dropped and a download is waiting to try again
+
+    // One download, counted while it runs. A dropped connection is tried again: `tries` times, or until it works.
+    async function load(url, { range, part, unpacked = 0, tries = Infinity }) {
+      for (let wait = 1000, n = 1; ; wait = Math.min(wait * 2, 15000), n++) {
+        const stop = new AbortController();
+        let quiet = null;
+        const alive = () => { clearTimeout(quiet); quiet = setTimeout(() => stop.abort(), 30000); };
+        try {
+          alive();
+          // pieces of a file are not kept in the cache: browsers would ask for some of them twice
+          const answer = await fetch(url, { signal: stop.signal, cache: range ? "no-store" : "default", headers: range ? { Range: `bytes=${range}` } : {} });
+          if (!answer.ok) throw Object.assign(new Error(`HTTP ${answer.status}`), { final: answer.status < 500 && answer.status !== 429 });
+          const place = /bytes (\d+)-\d+\/(\d+)/.exec(answer.headers.get("Content-Range") ?? "");
+          const length = Number(answer.headers.get("Content-Length")) || 0;
+          if (range && !place) {      // a server without ranges sends the whole file: once is enough
+            if (range[0] === "-") { stop.abort(); throw Object.assign(new Error("No ranges"), { final: true }); }
+            if (length) part.size = length;
+          }
+          const size = part.size, pieces = [], reader = answer.body.getReader();
+          let got = 0;
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            alive();
+            pieces.push(value);
+            got += value.length;
+            part.got = unpacked ? Math.min(size, got / unpacked * size) : got;
+          }
+          if (range && length && got < length) throw new Error("The connection was cut");
+          const data = new Uint8Array(got);
+          let at = 0;
+          for (const piece of pieces) { data.set(piece, at); at += piece.length; }
+          part.got = part.size = unpacked ? size : got;
+          lost = false;
+          return { data, from: place ? Number(place[1]) : 0, total: place ? Number(place[2]) : got };
+        } catch (error) {
+          if (error.final || n >= tries) throw error;
+          part.got = 0;
+          lost = true;
+          await pause(wait);
+        } finally {
+          clearTimeout(quiet);
+        }
+      }
+    }
+
+    // hands PDF.js the pieces it asks for; what was asked last goes first, because that is the page on screen now
+    function openRanges(url, total, start, tail) {
+      const ranges = new pdfjs.PDFDataRangeTransport(total, start), queue = [];
+      let running = 0;
+      const next = async () => {
+        if (running >= 4 || !queue.length) return;
+        running++;
+        const piece = queue.pop(), { begin, end, part } = piece;
+        const known = Math.max(begin, Math.min(end, tail.from));     // from here on the tail has it
+        try {
+          const data = new Uint8Array(end - begin);
+          if (known > begin) {
+            const { data: got } = await load(url, { range: `${begin}-${known - 1}`, part });
+            data.set(got.length > known - begin ? got.subarray(begin, known) : got);
+          } else {
+            await null;             // PDF.js is only ready for the answer after its question
+          }
+          if (end > known) data.set(tail.data.subarray(known - tail.from, end - tail.from), known - begin);
+          ranges.onDataRange(begin, data);
+        } catch (error) {           // the server said no: ask again a little later
+          console.error(error);
+          lost = true;
+          setTimeout(() => { queue.push(piece); next(); }, 15000);
+        }
+        running--;
+        next();
+      };
+      ranges.requestDataRange = (begin, end) => {
+        const missing = Math.min(end, tail.from) - begin;
+        queue.push({ begin, end, part: missing > 0 ? track(missing) : null });
+        next();
+      };
+      return ranges;
+    }
+
+    const sizeText = bytes => bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.round(bytes / 1024)} KB`;
+    let card = null;                // the loading card, until the first page is on screen
+    function openCard(name) {
+      message.innerHTML = '<div class="card"><h1></h1><div class="track" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100"><i></i></div><p class="count" aria-hidden="true"></p><p class="hint"></p></div>';
+      message.querySelector("h1").textContent = `Loading ${name}`;
+      message.className = "loading";
+      message.hidden = false;
+      card = { since: Date.now(), shown: 0 };
+      message.firstChild.style.visibility = "hidden";   // for a moment only: a week that opens at once needs no card
+      card.timer = setInterval(showCard, 100);
+      showCard();
+    }
+    function showCard() {
+      // the library and both ends of the file, plus what the first page needs besides them (one piece until that is known)
+      const got = sum(wire, "got"), size = sum(wire.slice(0, 4), "size") + Math.max(CHUNK, sum(wire.slice(4), "size"));
+      if (Date.now() - card.since > 200) message.firstChild.style.visibility = "";
+      card.shown = Math.max(card.shown, Math.min(99, Math.floor(got / size * 100)));
+      message.querySelector(".track i").style.width = `${card.shown}%`;
+      message.querySelector(".track").setAttribute("aria-valuenow", card.shown);
+      message.querySelector(".count").textContent = `${card.shown}% · ${sizeText(got)} loaded`;
+      const hint = lost ? "The connection was lost. Trying again…"
+        : Date.now() - card.since > 10000 ? "Slow connection? It keeps loading here. You can also use the Download button above."
+        : "Only the pages you open are downloaded, so it stays light on slow internet.";
+      const line = message.querySelector(".hint");
+      if (line.textContent !== hint) line.textContent = hint;
+    }
+    function closeCard() {
+      if (!card) return;
+      clearInterval(card.timer);
+      card = null;
+      message.hidden = true;
+      message.className = "";
+    }
+
+    // a page that is still empty says how far its download is
+    let waitTimer = null;
+    function showWaits() {
+      const waiting = pages.filter(p => p.wait);
+      if (!waiting.length) { clearInterval(waitTimer); waitTimer = null; return; }
+      for (const p of waiting) {
+        const { parts, since } = p.wait, r = p.el.getBoundingClientRect();
+        if (Date.now() - since < 300 || r.bottom < 0 || r.top > window.innerHeight) continue;
+        const size = sum(parts, "size");
+        p.wait.shown = Math.max(p.wait.shown, size ? Math.min(99, Math.floor(sum(parts, "got") / size * 100)) : 0);
+        p.wait.note ??= p.el.appendChild(Object.assign(document.createElement("p"), { className: "wait" }));
+        p.wait.note.textContent = lost ? `Page ${p.n}: the connection was lost. Trying again…` : `Loading page ${p.n}…${size ? ` ${p.wait.shown}%` : ""}`;
+        p.wait.note.style.top = `${Math.min(r.height - 40, Math.max(20, window.innerHeight / 2 - r.top))}px`;
+      }
+    }
+    function startWait(p) {
+      p.wait ??= { parts: wire.filter(part => part.got < part.size), since: Date.now(), shown: 0, note: null };
+      waitTimer ??= setInterval(showWaits, 150);
+    }
+    function endWait(p) {
+      p.wait?.note?.remove();
+      p.wait = null;
+      nudge();
+    }
+
+    // the page on screen comes first: its neighbours wait until it is there
+    const onScreen = p => { const r = p.el.getBoundingClientRect(); return r.bottom > 0 && r.top < window.innerHeight; };
+    let sleepers = [];
+    const nudge = () => { const all = sleepers; sleepers = []; all.forEach(wake => wake()); };
+    async function turn(p, stale) {
+      while (!stale() && !onScreen(p) && pages.some(q => q !== p && q.near && q.wait && onScreen(q))) await new Promise(wake => sleepers.push(wake));
     }
 
     /* ---------- finding the answers in the page text ---------- */
@@ -502,8 +675,11 @@
     async function draw(p) {
       const job = p.job = {};
       const stale = () => p.job !== job || !p.near;
+      if (!p.sheet) startWait(p);
       try {
-        const page = await pdf.getPage(p.n);
+        if (!p.sheet) await turn(p, stale);
+        if (stale()) return;
+        const page = p.page = await pdf.getPage(p.n);
         const base = page.getViewport({ scale: 1 });
         if (base.width !== p.w || base.height !== p.h) { p.w = base.width; p.h = base.height; size(p); }
         if (!p.covers) {            // covers first: the answer is never on screen uncovered
@@ -522,11 +698,15 @@
         p.sheet = sheet;
         p.el.querySelector(".note")?.remove();
         p.el.prepend(p.sheet);
+        endWait(p);
+        closeCard();
         paintInk(p);
         drawDetail(p);
       } catch (error) {
         if (error?.name === "RenderingCancelledException" || stale()) return;
         console.error(error);
+        endWait(p);
+        closeCard();
         p.finding = null;
         p.el.querySelector(".note")?.remove();
         p.el.append(Object.assign(document.createElement("p"), { className: "note", textContent: "This page could not be loaded." }));
@@ -549,8 +729,9 @@
         if (p.near === e.isIntersecting) continue;
         p.near = e.isIntersecting;
         if (p.near) draw(p);
-        else { p.job = null; p.task?.cancel(); p.task = null; free(p); if (pdf) pdf.getPage(p.n).then(page => { if (!p.near) page.cleanup(); }); }
+        else { p.job = null; p.task?.cancel(); p.task = null; free(p); endWait(p); if (p.page) pdf.getPage(p.n).then(page => { if (!p.near) page.cleanup(); }); }
       }
+      nudge();
     }
     function watchPages() {
       let watcher;
@@ -896,14 +1077,22 @@
       const url = pdfPath(asked) + (/^[0-9a-f]{12}$/.test(version) ? `?v=${version}` : "");
       setUpBar(asked, url);
       document.title = `BA Week ${asked} — scratch to see the answer`;
-      say(`Loading Week-${asked}…`);
+      openCard(`Week-${asked}`);
       try {
+        // everything that is needed starts at once: the library, the start and the end of the PDF
+        const library = Object.entries(LIBRARY).map(([file, [unpacked, size]]) => load(PDFJS + file, { part: track(size), unpacked, tries: 5 }));
+        const [start, tail] = [track(CHUNK), track(TAIL)];
+        const ends = [load(url, { range: `0-${CHUNK - 1}`, part: start, tries: 5 }), load(url, { range: `-${TAIL}`, part: tail, tries: 5 })];
+        ends[0].catch(() => {});
+        ends[1].catch(() => {});
+        library[1].catch(() => {});   // PDF.js loads its worker itself: this only counts it and puts it in the cache
+        await library[0].catch(() => {});
         pdfjs = await import(`${PDFJS}pdf.min.mjs`);
         pdfjs.GlobalWorkerOptions.workerSrc = `${PDFJS}pdf.worker.min.mjs`;
-        const task = pdfjs.getDocument({ url, disableAutoFetch: true, disableStream: true, rangeChunkSize: 262144, isEvalSupported: false });
-        task.onProgress = ({ loaded, total }) => {
-          if (!pdf && total > 0 && loaded > 1048576) say(`Loading Week-${asked}… ${Math.min(99, Math.floor(loaded / total * 100))}%`);
-        };
+        const front = await ends[0], back = await ends[1].catch(() => ({ data: new Uint8Array(0), from: front.total }));
+        await library[1].catch(() => {});
+        const settings = { disableAutoFetch: true, disableStream: true, rangeChunkSize: CHUNK, isEvalSupported: false };
+        const task = pdfjs.getDocument(front.data.length >= front.total ? { data: front.data, ...settings } : { range: openRanges(url, front.total, front.data, back), ...settings });
         const doc = await task.promise;
         const first = (await doc.getPage(1)).getViewport({ scale: 1 });
         pdf = doc;
@@ -922,10 +1111,10 @@
         pages.forEach(size);
       } catch (error) {
         console.error(error);
+        closeCard();
         say("The PDF could not be loaded here.", url);
         return;
       }
-      message.hidden = true;
       notesKey = `ba-notes-${asked}-${pdf.fingerprints[0]}`;
       restore();
       setUpTools();
@@ -945,7 +1134,7 @@
       window.addEventListener("scroll", () => {
         if (ticking) return;
         ticking = true;
-        requestAnimationFrame(() => { ticking = false; showPageNumber(); if (ratioChanged()) relayout(fit); });
+        requestAnimationFrame(() => { ticking = false; showPageNumber(); nudge(); if (ratioChanged()) relayout(fit); });
         detailSoon();
       }, { passive: true });
       window.addEventListener("resize", () => {

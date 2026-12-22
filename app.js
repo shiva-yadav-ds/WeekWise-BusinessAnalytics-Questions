@@ -462,3 +462,13 @@ function attachEventListeners() {
 
 // Boot up
 document.addEventListener("DOMContentLoaded", init);
+
+// The PDF reader's library is fetched quietly while a week is being chosen, so the week opens sooner.
+// Not when the browser asks to save data.
+function warmReader() {
+  if (!USE_SCRATCH_READER || navigator.connection?.saveData || pdfFrame.dataset.src) return;
+  for (const file of ["pdf.min.mjs", "pdf.worker.min.mjs"]) {
+    fetch(`https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/legacy/build/${file}`, { priority: "low" }).then(answer => answer.blob()).catch(() => {});
+  }
+}
+window.addEventListener("load", () => setTimeout(warmReader, 300));
