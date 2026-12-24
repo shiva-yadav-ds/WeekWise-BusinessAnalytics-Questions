@@ -642,6 +642,13 @@ body.pdf-active .top-header { display: none !important; }
 .week-nav-arrow { font-size: 13px; color: var(--text-muted); }
 .week-nav-btn.active .week-nav-arrow { color: var(--ink); }
 
+.week-nav-icon { display: inline-flex; align-items: center; gap: 9px; }
+
+/* Question Analysis lies over the reader, which keeps its place underneath */
+.analysis-view { position: absolute; inset: 0; z-index: 15; overflow-y: auto; background: var(--paper); }
+.analysis-view[hidden] { display: none; }
+.pdf-container.is-covered { visibility: hidden; }
+
 .left-drawer.collapsed { width: var(--rail-width); }
 .left-drawer.collapsed .drawer-header,
 .left-drawer.collapsed .drawer-content { display: none !important; }

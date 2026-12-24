@@ -19,10 +19,14 @@ const WEEKS_DATA = [
 ];
 const PDF_VERSION = "7487c7df7b7b";
 const pdfUrl = week => `${week.pdf}?v=${PDF_VERSION}`;
+const ANALYSIS_VERSION = "1";
+const ANALYSIS_ICON = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M8 17v-5"/><path d="M13 17V8"/><path d="M18 17V5"/></svg>`;
 
 // App State
 let currentWeekId = null;
 let isDrawerCollapsed = false;
+let readerView = { view: "", topic: "" };   // how the reader shows its week: "" is the exam order, "topics" is topic-wise
+let readerWeekId = null;                    // the week in the reader, also while the analysis covers it
 
 // DOM Elements
 const appViewport = document.getElementById("appViewport");
@@ -116,13 +120,24 @@ function rememberPdf(url, objectUrl) {
   }
 }
 
+function readerUrlFor(weekId) {
+  const { view, topic } = readerView;
+  return `scratch.html?week=${weekId}&v=${PDF_VERSION}${view ? `&view=${view}` : ""}${topic ? `&topic=${topic}` : ""}`;
+}
+
+// The reader reports here when its filter changes, so that the next week opens in the same view
+function readerChanged(view, topic) {
+  readerView = { view, topic };
+  if (readerWeekId) pdfFrame.dataset.src = readerUrlFor(readerWeekId);
+}
+
 async function loadPdf(week) {
   clearTimeout(pdfSlowTimer);
   pdfAbort?.abort();
   const url = resolvePdf(week);
 
   if (USE_SCRATCH_READER) {
-    const readerUrl = `scratch.html?week=${week.id}&v=${PDF_VERSION}`;
+    const readerUrl = readerUrlFor(week.id);
     hidePdfStatus();
     pdfFrame.hidden = false;
     if (pdfFrame.dataset.src === readerUrl) return; // this week is already open
@@ -223,10 +238,13 @@ function init() {
   // Check URL query parameters (e.g. ?week=1)
   const params = new URLSearchParams(window.location.search);
   const weekParam = params.get("week");
-  if (weekParam) {
+  if (params.get("view") === "analysis") {
+    openAnalysis(weekParam);
+  } else if (weekParam) {
     const weekId = parseInt(weekParam, 10);
     if (!isNaN(weekId) && WEEKS_DATA.some(w => w.id === weekId)) {
-      selectWeek(weekId);
+      const topic = params.get("topic") ?? "";
+      selectWeek(weekId, params.get("view") === "topics" ? { view: "topics", topic: /^[a-z0-9-]+$/.test(topic) ? topic : "" } : undefined);
     }
   }
 }
@@ -268,6 +286,13 @@ function renderDrawerWeeksList() {
     });
     drawerWeeksList.appendChild(btn);
   });
+
+  const analysisBtn = document.createElement("button");
+  analysisBtn.className = "week-nav-btn";
+  analysisBtn.setAttribute("data-nav-analysis", "");
+  analysisBtn.innerHTML = `<span class="week-nav-icon">${ANALYSIS_ICON}Question Analysis</span>`;
+  analysisBtn.addEventListener("click", () => openAnalysis());
+  drawerWeeksList.appendChild(analysisBtn);
 }
 
 /**
@@ -307,17 +332,19 @@ function renderCollapsedRail() {
     btn.addEventListener("click", () => selectWeek(week.id));
     collapsedRailItems.appendChild(btn);
   });
+
+  const analysisBtn = document.createElement("button");
+  analysisBtn.className = "rail-btn";
+  analysisBtn.setAttribute("data-nav-analysis", "");
+  analysisBtn.title = "Question Analysis";
+  analysisBtn.setAttribute("aria-label", "Question Analysis");
+  analysisBtn.innerHTML = ANALYSIS_ICON;
+  analysisBtn.addEventListener("click", () => openAnalysis());
+  collapsedRailItems.appendChild(analysisBtn);
 }
 
-/**
- * Select and Open a Week (Maximizes vertical height upwards)
- */
-function selectWeek(weekId) {
-  const week = WEEKS_DATA.find(w => w.id === weekId);
-  if (!week) return;
-
-  currentWeekId = weekId;
-
+// Show the weeks sidebar with the stage next to it
+function openSplitView() {
   // Reclaim vertical screen space: hide main top-header in PDF mode
   document.body.classList.add("pdf-active");
   appViewport.classList.add("state-split");
@@ -331,6 +358,22 @@ function selectWeek(weekId) {
       toggleDrawer(false);
     }
   }
+}
+
+/**
+ * Select and Open a Week (Maximizes vertical height upwards)
+ * `reading` ({ view, topic }) opens it topic-wise; without it the reader keeps its view and shows all topics of a new week.
+ */
+function selectWeek(weekId, reading) {
+  const week = WEEKS_DATA.find(w => w.id === weekId);
+  if (!week) return;
+
+  currentWeekId = weekId;
+  if (reading) readerView = { ...reading };
+  else if (weekId !== readerWeekId) readerView.topic = "";
+  readerWeekId = weekId;
+  openSplitView();
+  showAnalysis(false);
 
   // Update PDF viewer
   loadPdf(week);
@@ -347,6 +390,33 @@ function selectWeek(weekId) {
   document.querySelectorAll("[data-rail-week-id]").forEach(btn => {
     const id = parseInt(btn.getAttribute("data-rail-week-id"), 10);
     btn.classList.toggle("active", id === weekId);
+  });
+}
+
+/**
+ * Question Analysis (analysis.js and analysis.css, fetched when it is opened first)
+ */
+const analysisView = document.getElementById("analysisView");
+let analysisReady = null;
+
+function showAnalysis(on) {
+  analysisView.hidden = !on;
+  pdfContainer.classList.toggle("is-covered", on);
+  document.querySelectorAll("[data-nav-analysis]").forEach(btn => btn.classList.toggle("active", on));
+}
+
+function openAnalysis(week) {
+  currentWeekId = null;
+  document.querySelectorAll("[data-nav-week-id], [data-rail-week-id]").forEach(btn => btn.classList.remove("active"));
+  openSplitView();
+  showAnalysis(true);
+  analysisReady ??= Promise.all([
+    new Promise((done, fail) => document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: `analysis.css?v=${ANALYSIS_VERSION}`, onload: done, onerror: fail }))),
+    import(`./analysis.js?v=${ANALYSIS_VERSION}`)
+  ]).then(([, page]) => page.createAnalysis(analysisView, { openQuestions: (weekId, topic) => selectWeek(weekId, { view: "topics", topic }), goHome: returnToCenter }));
+  analysisReady.then(page => page.show(week === undefined ? undefined : Number(week) || 0)).catch(() => {
+    analysisReady = null;
+    analysisView.textContent = "The analysis could not be loaded. Please check the connection and open it again.";
   });
 }
 
@@ -370,6 +440,9 @@ function returnToCenter() {
   document.body.classList.remove("pdf-active");
   appViewport.classList.remove("state-split");
   currentWeekId = null;
+  readerWeekId = null;
+  readerView = { view: "", topic: "" };
+  showAnalysis(false);
   pdfFrame.removeAttribute("src");
   delete pdfFrame.dataset.src;
   stopPdfLoading();

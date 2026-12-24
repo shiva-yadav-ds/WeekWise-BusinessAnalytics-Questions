@@ -8,7 +8,7 @@
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <style>
-    :root { color-scheme: light only; --ink: #182029; --line: #353b41; --blue: #2462d6; --sky: #bfe3f6; --bar: 40px; --gap: 10px; }
+    :root { color-scheme: light only; --ink: #182029; --line: #353b41; --blue: #2462d6; --sky: #bfe3f6; --bar: 40px; --row: 36px; --row2: 0px; --head: calc(var(--bar) + var(--row2)); --gap: 10px; }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html { -webkit-text-size-adjust: 100%; }
     body { font: 600 13px/1.4 "Inter", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; color: var(--ink); background: #525659; }
@@ -16,7 +16,7 @@
     svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
     /* one slim bar */
-    .bar { position: fixed; inset: 0 0 auto; height: var(--bar); z-index: 10; display: flex; align-items: center; gap: 6px; padding: 0 8px; background: #f9f9f6; border-bottom: 1px solid var(--line); }
+    .bar { position: fixed; inset: 0 0 auto; height: var(--head); z-index: 10; display: flex; align-items: center; gap: 6px; padding: 0 8px var(--row2); background: #f9f9f6; border-bottom: 1px solid var(--line); }
     .bar .space { flex: 1; }
     .btn { font: inherit; color: var(--ink); background: #fff; border: 1px solid #c3c8ce; border-radius: 8px; min-width: 30px; height: 30px; padding: 0 9px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; white-space: nowrap; text-decoration: none; }
     .btn:hover:not(:disabled) { background: var(--sky); border-color: var(--line); }
@@ -30,7 +30,17 @@
     .jump input { font: inherit; width: 36px; height: 26px; text-align: center; color: inherit; background: #fff; border: 1px solid #c3c8ce; border-radius: 6px; }
     .group { display: inline-flex; align-items: center; gap: 2px; }
     #zoomFit { min-width: 46px; padding: 0 4px; border-color: transparent; background: none; font-variant-numeric: tabular-nums; }
-    .btn:focus-visible, .swatch:focus-visible, input:focus-visible, #message a:focus-visible, .cover:focus-visible { outline: 3px solid #ffb020; outline-offset: 1px; }
+    .btn:focus-visible, .swatch:focus-visible, input:focus-visible, select:focus-visible, #message a:focus-visible, .cover:focus-visible { outline: 3px solid #ffb020; outline-offset: 1px; }
+
+    /* the question filter: exam order, or grouped by topic */
+    .filter { display: flex; align-items: center; gap: 6px; min-width: 0; margin-left: 6px; }
+    .filter label { white-space: nowrap; color: #3a434d; }
+    .filter select { font: inherit; color: var(--ink); height: 30px; min-width: 0; padding: 0 26px 0 9px; border: 1px solid #c3c8ce; border-radius: 8px; cursor: pointer; text-overflow: ellipsis; appearance: none; -webkit-appearance: none; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23182029' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 8px center; }
+    .filter select:hover:not(:disabled) { background-color: var(--sky); border-color: var(--line); }
+    .filter select:disabled { opacity: .5; cursor: default; }
+    #view { flex: none; }
+    #topic { flex: 0 1 300px; width: 300px; }
+    [data-view="topics"] .filter { flex: 0 1 auto; }
 
     /* writing tools: open on hover, stay open after a click */
     .tools { position: relative; }
@@ -40,7 +50,7 @@
     .swatch { width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #b4bac1; background: var(--c); cursor: pointer; }
     .swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--ink); }
 
-    #pages { padding: calc(var(--bar) + var(--gap)) var(--gap) var(--gap); width: max-content; min-width: 100%; outline: none; }
+    #pages { padding: calc(var(--head) + var(--gap)) var(--gap) var(--gap); width: max-content; min-width: 100%; outline: none; }
     .page { position: relative; margin: 0 0 var(--gap); background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .45); overflow: hidden; isolation: isolate; }
     .page > canvas.sheet, .page > canvas.ink { position: absolute; inset: 0; width: 100%; height: 100%; }
     .page > canvas.detail { position: absolute; }
@@ -55,7 +65,7 @@
     body:not([data-tool="move"]) #pages { touch-action: none; user-select: none; -webkit-user-select: none; }
     body:not([data-tool="move"]) .cover { pointer-events: none; }
 
-    #message { position: fixed; inset: var(--bar) 0 0; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 20px; text-align: center; color: #fff; font-size: 15px; }
+    #message { position: fixed; inset: var(--head) 0 0; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 20px; text-align: center; color: #fff; font-size: 15px; }
     /* the loading card: the same look as the one the portal had */
     #message.loading { background: #525659; place-content: start center; padding-top: 24px; }
     .card { width: min(420px, calc(100vw - 32px)); padding: 20px 22px; background: #fff; color: #4b535b; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 4px 0 var(--ink); font-weight: 500; }
@@ -69,17 +79,29 @@
     #message a { color: #fff; background: var(--blue); border: 1px solid #fff; border-radius: 10px; padding: 9px 16px; text-decoration: none; }
     #toast { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 11; max-width: calc(100vw - 24px); padding: 8px 14px; color: #fff; background: var(--ink); border-radius: 10px; }
 
-    @media (max-width: 860px) { .l2 { display: none; } #download, #full { padding: 0; width: 30px; } }
+    /* the filter needs room: first the last two buttons lose their words, then the filter gets a row of its own */
+    @media (max-width: 1120px) { .l2 { display: none; } #download, #full { padding: 0; width: 30px; } }
+    @media (max-width: 1420px) { [data-view="topics"] .l2 { display: none; } [data-view="topics"] :is(#download, #full) { padding: 0; width: 30px; } }
+    @media (max-width: 1060px) { [data-view="topics"] .filter label { display: none; } }
+    @media (max-width: 940px) {
+      :root { --row2: var(--row); }
+      .filter { position: absolute; left: 0; right: 0; top: var(--bar); height: var(--row2); margin: 0; padding: 0 8px 6px; }
+      [data-view="topics"] .filter label { display: block; }
+      #topic { flex: 1 1 0; width: 0; max-width: 420px; }
+      .panel { top: calc(100% + var(--row2)); }
+    }
     @media (max-width: 640px) {
       .l1, #zoomFit { display: none; }
-      .bar { gap: 4px; padding: 0 6px; }
+      .bar { gap: 4px; padding: 0 6px var(--row2); }
       .bar .btn { padding: 0; width: 30px; }
+      .filter { padding: 0 6px 6px; }
+      [data-view="topics"] .filter label { display: none; }
       .tools { position: static; }
-      .panel { left: 4px; right: 4px; transform: none; }
+      .panel { top: 100%; left: 4px; right: 4px; transform: none; }
       .panel > div { justify-content: space-between; gap: 2px; padding: 5px; }
       .panel i { display: none; }
     }
-    @media (max-width: 400px) { .week { display: none; } .bar { gap: 3px; padding: 0 5px; } .jump input { width: 32px; } }
+    @media (max-width: 400px) { .week { display: none; } .bar { gap: 3px; padding: 0 5px var(--row2); } .jump input { width: 32px; } }
     @media (max-width: 315px) { .bar .btn { width: 27px; min-width: 27px; } #pageCount { display: none; } .swatch { width: 21px; height: 21px; } }
   </style>
 </head>
@@ -88,6 +110,11 @@
     <a id="home" class="btn" href="index.html" title="All weeks" aria-label="All weeks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></svg><span class="l1">All Weeks</span></a>
     <span id="weekName" class="week"></span>
     <span class="jump"><input id="pageNo" type="text" inputmode="numeric" maxlength="3" aria-label="Go to page" title="Go to page" disabled><span id="pageCount"></span></span>
+    <div class="filter" role="group" aria-label="Filter questions">
+      <label for="view">Filter questions by</label>
+      <select id="view" title="Filter questions by"><option value="">Default</option><option value="topics">Topic-wise</option></select>
+      <select id="topic" title="Topic" aria-label="Topic" hidden disabled><option value="">All Topics</option></select>
+    </div>
     <span class="space"></span>
     <div id="tools" class="tools">
       <button id="toolsBtn" class="btn" type="button" aria-expanded="false" aria-controls="panel" title="Write, highlight and erase (click to keep open)" disabled><span id="toolIcon" style="display:contents"></span><span class="l1">Tools</span></button>
@@ -123,11 +150,14 @@
   <script type="module">
     /*
      * Scratch-to-reveal PDF reader: scratch.html?week=N
+     * With &view=topics it shows the same questions grouped by topic, and &topic=ID only one of them.
+     * What belongs to which topic comes from data/topics.json (made by scripts/build-topics.py).
      * Every answer tag in the PDF is covered with a black canvas before its page is drawn.
      * Readers can also write, highlight and erase; their writing is kept in this browser only.
      */
     const PDFJS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/legacy/build/";
     const pdfPath = week => `output/pdf/Business_Analytics_week_${week}_QP.pdf`;
+    const TOPIC_INDEX = "data/topics.json";
     const ANSWER_TAG = /\[\s*(?:Source\s+)?Ans\s*:/gi;
     const SOURCE_NOTE = /Source\s+note\s*:/gi;                      // the remark under an answer: it gives the answer away too
     const CLEAR_AT = 0.55;          // share of a cover that must be erased before it goes away
@@ -139,7 +169,8 @@
     const $ = id => document.getElementById(id);
     const root = $("pages"), message = $("message"), toggleAll = $("toggleAll");
     const scroller = document.scrollingElement;
-    const pages = [];               // { n, el, w, h, near, sheet, task, covers, notes, ink }
+    const everyPage = [];           // { n, el, w, h, near, sheet, task, covers, notes, ink }
+    let pages = everyPage;          // the pages on show: all of them, or those of one topic
     let pdf = null, pdfjs = null, zoom = 1, fitScale = 1, current = 0, dpr = 1;
     // sizes that land exactly on screen pixels: a page is never stretched, so its text stays sharp
     const snap = v => Math.round(v * dpr) / dpr;
@@ -168,7 +199,7 @@
     let lost = false;               // the connection dropped and a download is waiting to try again
 
     // One download, counted while it runs. A dropped connection is tried again: `tries` times, or until it works.
-    async function load(url, { range, part, unpacked = 0, tries = Infinity }) {
+    async function load(url, { range, part, unpacked = 0, tries = Infinity, fresh = false }) {
       for (let wait = 1000, n = 1; ; wait = Math.min(wait * 2, 15000), n++) {
         const stop = new AbortController();
         let quiet = null;
@@ -176,7 +207,7 @@
         try {
           alive();
           // pieces of a file are not kept in the cache: browsers would ask for some of them twice
-          const answer = await fetch(url, { signal: stop.signal, cache: range ? "no-store" : "default", headers: range ? { Range: `bytes=${range}` } : {} });
+          const answer = await fetch(url, { signal: stop.signal, cache: range ? "no-store" : fresh ? "no-cache" : "default", headers: range ? { Range: `bytes=${range}` } : {} });
           if (!answer.ok) throw Object.assign(new Error(`HTTP ${answer.status}`), { final: answer.status < 500 && answer.status !== 429 });
           const place = /bytes (\d+)-\d+\/(\d+)/.exec(answer.headers.get("Content-Range") ?? "");
           const length = Number(answer.headers.get("Content-Length")) || 0;
@@ -292,7 +323,7 @@
         const size = sum(parts, "size");
         p.wait.shown = Math.max(p.wait.shown, size ? Math.min(99, Math.floor(sum(parts, "got") / size * 100)) : 0);
         p.wait.note ??= p.el.appendChild(Object.assign(document.createElement("p"), { className: "wait" }));
-        p.wait.note.textContent = lost ? `Page ${p.n}: the connection was lost. Trying again…` : `Loading page ${p.n}…${size ? ` ${p.wait.shown}%` : ""}`;
+        p.wait.note.textContent = lost ? `Page ${pages.indexOf(p) + 1}: the connection was lost. Trying again…` : `Loading page ${pages.indexOf(p) + 1}…${size ? ` ${p.wait.shown}%` : ""}`;
         p.wait.note.style.top = `${Math.min(r.height - 40, Math.max(20, window.innerHeight / 2 - r.top))}px`;
       }
     }
@@ -557,6 +588,7 @@
       dpr = window.devicePixelRatio || 1;
       document.documentElement.style.setProperty("--gap", `${snap(10)}px`);
       document.documentElement.style.setProperty("--bar", `${snap(40)}px`);
+      document.documentElement.style.setProperty("--row", `${snap(36)}px`);
       const widest = pages[0]?.w || 595;
       fitScale = Math.min(scroller.clientWidth - 2 * snap(10), 1000) / widest;
     }
@@ -778,19 +810,68 @@
       toggleAll.title = show ? "Hide all answers" : "Show all answers";
       toggleAll.setAttribute("aria-label", toggleAll.title);
       toggleAll.setAttribute("aria-pressed", String(show));
-      if (!show) pages.forEach(p => p.covers?.forEach(c => c.hide()));
+      if (!show) everyPage.forEach(p => p.covers?.forEach(c => c.hide()));
     }
 
     function goTo(n) {
       const p = pages[Math.min(pages.length, Math.max(1, n)) - 1];
-      scroller.scrollBy({ top: p.el.getBoundingClientRect().top - snap(40) - snap(10), behavior: "instant" });
+      scroller.scrollBy({ top: p.el.getBoundingClientRect().top - document.querySelector(".bar").getBoundingClientRect().height - snap(10), behavior: "instant" });
     }
 
-    function setUpBar(week, url) {
-      $("weekName").textContent = `Week-${week}`;
+    function offerDownload(url, name = url.split("/").pop().split("?")[0]) {
       $("download").href = url;
-      $("download").download = url.split("/").pop().split("?")[0];
+      $("download").download = name;
       $("download").hidden = false;
+    }
+
+    // a topic-wise PDF is put together here: pieces of the weekly PDF, with the pictures, and then its tail
+    const joined = pieces => {
+      const all = new Uint8Array(pieces.reduce((n, piece) => n + piece.length, 0));
+      pieces.reduce((at, piece) => { all.set(piece, at); return at + piece.length; }, 0);
+      return all;
+    };
+    let wanted = null, making = false;      // the topic-wise PDF that the button gives; one is being made
+    function offerTopicDownload(entry, made, name) {
+      wanted = { url: `${entry.pdf}?v=${entry.pdfVersion}`, whole: entry.pdfSize, ranges: made.ranges ?? [[0, entry.pdfSize]], tail: `${made.tail}?v=${made.version}`, size: made.size, name };
+      $("download").href = "#";
+      $("download").removeAttribute("download");
+      $("download").hidden = false;
+    }
+    $("download").addEventListener("click", async e => {
+      if (!wanted) return;                  // the exam order is a file of its own
+      e.preventDefault();
+      if (making) return;
+      making = true;
+      const { url, whole, ranges, tail, size, name } = wanted, parts = [], pieces = [];
+      const tell = () => toast(`Preparing the PDF… ${Math.min(99, Math.floor(sum(parts, "got") / size * 100))}%`);
+      const timer = setInterval(tell, 300);
+      tell();
+      try {
+        const todo = [...ranges.map(([a, b], i) => async part => {
+          if (b - a === whole) { pieces[i] = (await load(url, { part, tries: 5 })).data; return; }
+          const { data } = await load(url, { range: `${a}-${b - 1}`, part, tries: 5 });
+          pieces[i] = data.length > b - a ? data.slice(a, b) : data;
+        }), async part => { pieces[ranges.length] = (await load(tail, { part, tries: 5 })).data; }];
+        await Promise.all([1, 2, 3, 4].map(async () => {
+          while (todo.length) { const part = { got: 0, size: 0 }; parts.push(part); await todo.shift()(part); }
+        }));
+        const file = new Blob(pieces, { type: "application/pdf" });
+        if (file.size !== size) throw new Error(`${file.size} bytes instead of ${size}`);
+        const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(file), download: name });
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+        toast("The PDF is ready.");
+      } catch (error) {
+        console.error(error);
+        toast("The PDF could not be downloaded. Please try again.");
+      } finally {
+        clearInterval(timer);
+        making = false;
+      }
+    });
+
+    function setUpBar(week) {
+      $("weekName").textContent = `Week-${week}`;
       const box = host?.document.getElementById("pdfContainer") ?? document.documentElement;
       const doc = box.ownerDocument;
       $("full").hidden = !doc.fullscreenEnabled;
@@ -811,6 +892,45 @@
       if (host.document.fullscreenElement) await host.document.exitFullscreen().catch(() => {});
       host.returnToCenter();
     });
+
+    /* ---------- topic-wise view ---------- */
+
+    $("view").addEventListener("change", () => openView($("view").value));
+    function openView(view, topic = "") {   // the other order has other pages: open the reader again on it
+      const next = new URL(location.href);
+      for (const [key, value] of [["view", view], ["topic", topic]]) value ? next.searchParams.set(key, value) : next.searchParams.delete(key);
+      if (saveTimer) save();
+      host?.readerChanged?.(view, topic);
+      location.replace(next);
+    }
+
+    // the topics of this week, each with its number of questions, and the pages it has in the topic-wise PDF
+    function setUpTopics(index, week, asked) {
+      const names = new Map(index.topics.map(t => [t.id, t.name]));
+      const entry = index.weeks.find(w => w.week === week);
+      const count = id => index.questions.filter(q => q.week === week && (!id || q.topic === id)).length;
+      $("topic").replaceChildren(new Option(`All Topics (${count("")})`, ""), ...entry.topics.map(t => new Option(`${names.get(t.id)} (${count(t.id)})`, t.id)));
+      $("topic").value = entry.topics.some(t => t.id === asked) ? asked : "";
+      const show = () => {
+        const topic = entry.topics.find(t => t.id === $("topic").value);
+        finish();
+        history.length = 0;         // undo stays within the pages on show
+        pages = topic ? everyPage.slice(topic.pages[0] - 1, topic.pages[1]) : everyPage;
+        everyPage.forEach(p => { p.el.hidden = !pages.includes(p); });
+        pages.forEach((p, i) => { size(p); p.el.setAttribute("aria-label", `Page ${i + 1}`); });
+        $("pageCount").textContent = `/ ${pages.length}`;
+        $("wipe").title = topic ? "Clear my writing in this topic" : "Clear all my writing in this week";
+        $("topic").title = topic ? names.get(topic.id) : "Topic";
+        offerTopicDownload(entry, topic ?? entry, `Business_Analytics_week_${week}_${topic?.id ?? "topics"}.pdf`);
+        scroller.scrollTo({ top: 0, behavior: "instant" });
+        showPageNumber();
+        sync();
+        detailSoon();
+      };
+      $("topic").addEventListener("change", () => { show(); host?.readerChanged?.("topics", $("topic").value); });
+      $("topic").disabled = false;
+      show();
+    }
 
     let toastTimer = null;
     function toast(text) {
@@ -892,13 +1012,13 @@
       saveTimer = null;
       if (!notesKey) return;
       const all = {};
-      for (const p of pages) if (p.notes.length) all[p.n] = p.notes.map(s => [s.t[0], s.c, s.p.map((v, i) => Math.round(v * 10) - (i > 1 ? Math.round(s.p[i - 2] * 10) : 0))]);
+      for (const p of everyPage) if (p.notes.length) all[p.n] = p.notes.map(s => [s.t[0], s.c, s.p.map((v, i) => Math.round(v * 10) - (i > 1 ? Math.round(s.p[i - 2] * 10) : 0))]);
       if (!memory.set(notesKey, Object.keys(all).length ? JSON.stringify(all) : null)) toast("Your new writing could not be saved in this browser.");
     }
     function restore() {
       try {
         for (const [n, list] of Object.entries(JSON.parse(memory.get(notesKey)) ?? {})) {
-          const p = pages[n - 1];
+          const p = everyPage[n - 1];
           if (p) p.notes = list.map(([t, c, d]) => {
             const q = [...d];
             for (let i = 2; i < q.length; i++) q[i] += q[i - 2];
@@ -1053,7 +1173,7 @@
         toast("Your writing is cleared. Undo brings it back.");
       });
       window.addEventListener("keydown", e => {
-        if (e.target.matches?.("input") || e.altKey) return;
+        if (e.target.matches?.("input, select") || e.altKey) return;
         const key = e.key.toLowerCase();
         if ((e.ctrlKey || e.metaKey) && key === "z" && !e.shiftKey) { e.preventDefault(); undo(); return; }
         if (e.ctrlKey || e.metaKey) return;
@@ -1071,25 +1191,45 @@
     /* ---------- start ---------- */
 
     async function start() {
-      const asked = new URLSearchParams(location.search).get("week") ?? "";
+      const params = new URLSearchParams(location.search);
+      const asked = params.get("week") ?? "", byTopic = params.get("view") === "topics";
       if (!/^(?:[1-9]|1[0-2])$/.test(asked)) { say("Please choose a week from 1 to 12."); return; }
-      const version = new URLSearchParams(location.search).get("v") ?? "";
-      const url = pdfPath(asked) + (/^[0-9a-f]{12}$/.test(version) ? `?v=${version}` : "");
-      setUpBar(asked, url);
+      const version = params.get("v") ?? "";
+      let url = pdfPath(asked) + (/^[0-9a-f]{12}$/.test(version) ? `?v=${version}` : ""), index = null, entry = null;
+      $("view").value = byTopic ? "topics" : "";
+      $("topic").hidden = !byTopic;
+      if (byTopic) document.documentElement.dataset.view = "topics";
+      setUpBar(asked);
+      if (!byTopic) offerDownload(url);
       document.title = `BA Week ${asked} — scratch to see the answer`;
       openCard(`Week-${asked}`);
       try {
         // everything that is needed starts at once: the library, the start and the end of the PDF
         const library = Object.entries(LIBRARY).map(([file, [unpacked, size]]) => load(PDFJS + file, { part: track(size), unpacked, tries: 5 }));
-        const [start, tail] = [track(CHUNK), track(TAIL)];
-        const ends = [load(url, { range: `0-${CHUNK - 1}`, part: start, tries: 5 }), load(url, { range: `-${TAIL}`, part: tail, tries: 5 })];
+        library.forEach(file => file.catch(() => {}));   // each is waited for below
+        if (byTopic) {
+          const { data } = await load(TOPIC_INDEX, { part: { got: 0, size: 0 }, tries: 5, fresh: true });
+          index = JSON.parse(new TextDecoder().decode(data));
+          entry = index.weeks.find(w => w.week === Number(asked));
+          url = `${entry.pdf}?v=${entry.pdfVersion}`;
+        }
+        // the topic-wise PDF is this PDF followed by a tail of its own, with the same questions in topic order
+        const [start, tail] = [track(CHUNK), track(entry ? entry.size - entry.pdfSize : TAIL)];
+        const ends = [load(url, { range: `0-${CHUNK - 1}`, part: start, tries: 5 }), entry
+          ? load(`${entry.tail}?v=${entry.version}`, { part: tail, tries: 5 }).then(({ data }) => ({ data, from: entry.pdfSize }))
+          : load(url, { range: `-${TAIL}`, part: tail, tries: 5 })];
         ends[0].catch(() => {});
         ends[1].catch(() => {});
         library[1].catch(() => {});   // PDF.js loads its worker itself: this only counts it and puts it in the cache
         await library[0].catch(() => {});
         pdfjs = await import(`${PDFJS}pdf.min.mjs`);
         pdfjs.GlobalWorkerOptions.workerSrc = `${PDFJS}pdf.worker.min.mjs`;
-        const front = await ends[0], back = await ends[1].catch(() => ({ data: new Uint8Array(0), from: front.total }));
+        const front = await ends[0], back = await ends[1].catch(error => { if (entry) throw error; return { data: new Uint8Array(0), from: front.total }; });
+        if (entry) {
+          if (front.total !== entry.pdfSize || back.data.length !== entry.size - entry.pdfSize) throw new Error("The parts of the topic-wise PDF do not belong together");
+          front.total = entry.size;
+          if (front.data.length === entry.pdfSize) front.data = joined([front.data, back.data]);   // from a server without ranges
+        }
         await library[1].catch(() => {});
         const settings = { disableAutoFetch: true, disableStream: true, rangeChunkSize: CHUNK, isEvalSupported: false };
         const task = pdfjs.getDocument(front.data.length >= front.total ? { data: front.data, ...settings } : { range: openRanges(url, front.total, front.data, back), ...settings });
@@ -1101,7 +1241,7 @@
           el.className = "page";
           el.setAttribute("aria-label", `Page ${n}`);
           const p = { n, el, w: first.width, h: first.height, near: false, sheet: null, task: null, covers: null, notes: [], ink: null };
-          pages.push(p);
+          everyPage.push(p);
           byEl.set(el, p);
         }
         fit();
@@ -1118,6 +1258,7 @@
       notesKey = `ba-notes-${asked}-${pdf.fingerprints[0]}`;
       restore();
       setUpTools();
+      if (index) setUpTopics(index, Number(asked), params.get("topic"));
       watchPages();
       $("pageCount").textContent = `/ ${pages.length}`;
       showPageNumber();

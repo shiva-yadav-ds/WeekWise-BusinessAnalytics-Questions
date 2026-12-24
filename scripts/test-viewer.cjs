@@ -14,7 +14,7 @@ for (const width of [1280,390]) {
   const context=vm.createContext({document,window,URLSearchParams,console,navigator:{},URL,setTimeout,clearTimeout,performance});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../app.js'),'utf8'),context);
   vm.runInContext('init()',context);
-  assert.equal(els.drawerWeeksList.children.length,12);
+  assert.equal(els.drawerWeeksList.children.length,13);   // 12 weeks and Question Analysis
   for(let w=1;w<=12;w++){
     vm.runInContext(`selectWeek(${w})`,context);
     const pdf=`output/pdf/Business_Analytics_week_${w}_QP.pdf`;
